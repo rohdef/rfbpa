@@ -550,6 +550,65 @@ class LogicExpressionTest : FunSpec({
                 ),
             )
         }
+
+        test("multiple initiations") {
+            val code = "for (a=42, b=11; a>b; b++) {}"
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                ForStatement(
+                    BlockStatement(
+                        Assignment(
+                            Identifier("a"),
+                            Number.SimpleNumber.IntegerNumber(42),
+                        ),
+                        Assignment(
+                            Identifier("b"),
+                            Number.SimpleNumber.IntegerNumber(11),
+                        ),
+                    ),
+                    LogicExpression.GreaterThan(
+                        Identifier("a"),
+                        Identifier("b"),
+                    ),
+                    PostfixExpression.Increment(
+                        Identifier("b"),
+                    ),
+                    BlockStatement(),
+                ),
+            )
+        }
+
+        test("multiple mutations") {
+            val code = "for (a=300; a>b; b++, a--) {}"
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                ForStatement(
+                    Assignment(
+                        Identifier("a"),
+                        Number.SimpleNumber.IntegerNumber(300),
+                    ),
+                    LogicExpression.GreaterThan(
+                        Identifier("a"),
+                        Identifier("b"),
+                    ),
+                    BlockStatement(
+                        PostfixExpression.Increment(
+                            Identifier("b"),
+                        ),
+                        PostfixExpression.Decrement(
+                            Identifier("a"),
+                        ),
+                    ),
+                    BlockStatement(),
+                ),
+            )
+        }
     }
 
     context("while") {

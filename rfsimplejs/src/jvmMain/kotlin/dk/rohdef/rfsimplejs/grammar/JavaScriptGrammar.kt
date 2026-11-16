@@ -291,6 +291,34 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         identifierGrammar.start(),
     )
 
+    open fun forStatements(): Rule<Statement> = choice(
+        sequence(
+            statement(),
+            optional(
+                sequence(
+                    push {
+                        val first = pop(it)
+                        BlockStatement(first)
+                    },
+                    oneOrMore(
+                        sequence(
+                            zeroOrMore(whitespace()),
+                            comma,
+                            zeroOrMore(whitespace()),
+                            statement(),
+                            push {
+                                val next = pop(it)
+                                val block = pop(it) as BlockStatement
+                                block.withStatement(next)
+                            },
+                        ),
+                    ),
+                ),
+            ),
+        ),
+        push { BlockStatement() },
+    )
+
     open fun forStatement() = sequence(
         string("for"),
         zeroOrMore(whitespace()),
@@ -298,10 +326,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         leftParenthesis,
 
         zeroOrMore(whitespace()),
-        choice(
-            statement(),
-            push { BlockStatement() },
-        ),
+        forStatements(),
         zeroOrMore(whitespace()),
 
         semiColon,
@@ -316,10 +341,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         semiColon,
 
         zeroOrMore(whitespace()),
-        choice(
-            statement(),
-            push { BlockStatement() },
-        ),
+        forStatements(),
         zeroOrMore(whitespace()),
 
         rightParenthesis,
