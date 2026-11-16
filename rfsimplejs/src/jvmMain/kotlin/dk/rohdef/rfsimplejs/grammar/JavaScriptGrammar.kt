@@ -1354,7 +1354,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun ternaryExpression(): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
+        zeroOrMore(whitespace()),
         char('?'),
         zeroOrMore(whitespace()),
         expression(),

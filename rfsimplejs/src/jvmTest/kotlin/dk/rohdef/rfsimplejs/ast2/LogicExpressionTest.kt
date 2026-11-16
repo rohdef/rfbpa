@@ -38,6 +38,27 @@ class LogicExpressionTest : FunSpec({
             )
         }
 
+        test("multiline") {
+            val code = """
+                (true
+                    ? ''
+                    : '')
+            """.trimIndent()
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                EnclosedExpression(
+                    TernaryExpression(
+                        Boolean.True,
+                        StringLiteral(""),
+                        StringLiteral(""),
+                    ),
+                ),
+            )
+        }
+
         test("utilize a bit") {
             val code = "a === b ? foo : '2'"
 
