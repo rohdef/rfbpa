@@ -951,7 +951,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         bitwiseOrExpression(),
         zeroOrMore(
             sequence(
-                zeroOrMore(sameLineWhitespace()),
+                zeroOrMore(whitespace()),
                 string("&&"),
                 zeroOrMore(whitespace()),
                 bitwiseOrExpression(),
@@ -1052,8 +1052,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         logicalConjunctionExpression(),
         zeroOrMore(
             sequence(
-
-                zeroOrMore(sameLineWhitespace()),
+                zeroOrMore(whitespace()),
                 string("||"),
                 zeroOrMore(whitespace()),
                 logicalConjunctionExpression(),

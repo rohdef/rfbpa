@@ -267,6 +267,46 @@ class LogicExpressionTest : FunSpec({
             )
         }
 
+        test("newline before disjunction in condition") {
+            val code = """
+                if(foo
+                   || bar){}
+            """.trimIndent()
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                IfStatement(
+                    LogicExpression.LogicalOr(
+                        Identifier("foo"),
+                        Identifier("bar"),
+                    ),
+                    BlockStatement(),
+                ),
+            )
+        }
+
+        test("newline before conjunction in condition") {
+            val code = """
+                if(foo
+                   && bar){}
+            """.trimIndent()
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                IfStatement(
+                    LogicExpression.LogicalAnd(
+                        Identifier("foo"),
+                        Identifier("bar"),
+                    ),
+                    BlockStatement(),
+                ),
+            )
+        }
+
         test("then block and else statement") {
             val code = "if (true) { 1 } else 2"
 

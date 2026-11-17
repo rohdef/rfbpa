@@ -502,6 +502,23 @@ class BooleanLogicTest : FunSpec({
                 ),
             )
         }
+
+        test("newline before operator") {
+            val code = """
+                foo
+                   || bar
+            """.trimIndent()
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                LogicExpression.LogicalOr(
+                    Identifier("foo"),
+                    Identifier("bar"),
+                ),
+            )
+        }
     }
 
     context("and `&&`") {
@@ -590,6 +607,23 @@ class BooleanLogicTest : FunSpec({
                         Identifier("b"),
                     ),
                     Identifier("c"),
+                ),
+            )
+        }
+
+        test("newline before operator") {
+            val code = """
+                foo
+                   && bar
+            """.trimIndent()
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                LogicExpression.LogicalAnd(
+                    Identifier("foo"),
+                    Identifier("bar"),
                 ),
             )
         }
