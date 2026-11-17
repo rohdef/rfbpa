@@ -3,6 +3,8 @@ package dk.rohdef.rfsimplejs.ast2.binaryExpression
 import com.github.mpe85.grampa.createGrammar
 import com.github.mpe85.grampa.parser.Parser
 import dk.rohdef.rfsimplejs.ast2.Program
+import dk.rohdef.rfsimplejs.ast2.statement.ArrayReference
+import dk.rohdef.rfsimplejs.ast2.statement.Assignment
 import dk.rohdef.rfsimplejs.ast2.statement.EnclosedExpression
 import dk.rohdef.rfsimplejs.ast2.statement.Identifier
 import dk.rohdef.rfsimplejs.ast2.statement.PrefixExpression
@@ -519,6 +521,33 @@ class BooleanLogicTest : FunSpec({
                 ),
             )
         }
+
+        test("nested enclosed expression with assignment") {
+            val code = "(foo[i]||(foo[i]=[]));"
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                EnclosedExpression(
+                    LogicExpression.LogicalOr(
+                        ArrayReference(
+                            Identifier("foo"),
+                            Identifier("i"),
+                        ),
+                        EnclosedExpression(
+                            Assignment(
+                                ArrayReference(
+                                    Identifier("foo"),
+                                    Identifier("i"),
+                                ),
+                                ArrayLiteral(),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        }
     }
 
     context("and `&&`") {
@@ -624,6 +653,33 @@ class BooleanLogicTest : FunSpec({
                 LogicExpression.LogicalAnd(
                     Identifier("foo"),
                     Identifier("bar"),
+                ),
+            )
+        }
+
+        test("nested enclosed expression with assignment") {
+            val code = "(foo[i]&&(foo[i]=[]));"
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                EnclosedExpression(
+                    LogicExpression.LogicalAnd(
+                        ArrayReference(
+                            Identifier("foo"),
+                            Identifier("i"),
+                        ),
+                        EnclosedExpression(
+                            Assignment(
+                                ArrayReference(
+                                    Identifier("foo"),
+                                    Identifier("i"),
+                                ),
+                                ArrayLiteral(),
+                            ),
+                        ),
+                    ),
                 ),
             )
         }

@@ -660,6 +660,13 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     open fun functionExpression(): Rule<Statement> = sequence(
         string("function"),
         zeroOrMore(whitespace()),
+        optional(
+            sequence(
+                identifierGrammar.start(),
+                action { pop(it); true },
+                zeroOrMore(whitespace()),
+            ),
+        ),
 
         functionParameters(),
         blockStatement(),
@@ -874,6 +881,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
             returnExpression(),
             lambdaExpression(),
             functionExpression(),
+            assignment(),
             logicDisjunctionExpression(),
         ),
         optional(postfixExpression()),

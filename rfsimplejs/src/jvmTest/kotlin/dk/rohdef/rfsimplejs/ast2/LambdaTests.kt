@@ -2,18 +2,12 @@ package dk.rohdef.rfsimplejs.ast2
 
 import com.github.mpe85.grampa.createGrammar
 import com.github.mpe85.grampa.parser.Parser
-import dk.rohdef.rfsimplejs.ast2.Declaration
-import dk.rohdef.rfsimplejs.ast2.Program
 import dk.rohdef.rfsimplejs.ast2.statement.*
 import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.ArithmeticExpression
 import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.LogicExpression
-import dk.rohdef.rfsimplejs.ast2.statement.literals.ArrayLiteral
+import dk.rohdef.rfsimplejs.ast2.statement.literals.*
 import dk.rohdef.rfsimplejs.ast2.statement.literals.Boolean
-import dk.rohdef.rfsimplejs.ast2.statement.literals.Null
 import dk.rohdef.rfsimplejs.ast2.statement.literals.Number
-import dk.rohdef.rfsimplejs.ast2.statement.literals.ObjectLiteral
-import dk.rohdef.rfsimplejs.ast2.statement.literals.StringLiteral
-import dk.rohdef.rfsimplejs.ast2.statement.literals.Undefined
 import dk.rohdef.rfsimplejs.ast2.statement.logic.IfStatement
 import dk.rohdef.rfsimplejs.ast2.statement.logic.TernaryExpression
 import dk.rohdef.rfsimplejs.grammar.JavaScriptGrammar
@@ -944,6 +938,44 @@ class LambdaTests : FunSpec({
                             BlockStatement(),
                         ),
                     ),
+                ),
+            )
+        }
+
+        test("by traditional named function") {
+            val text = "(function foo() {})()"
+
+            val result = parser.run(text)
+                .stackTop
+
+            result shouldBe Program(
+                FunctionCall(
+                    EnclosedExpression(
+                        FunctionExpression(
+                            FunctionExpression.Parameters(),
+                            BlockStatement(),
+                        ),
+                    ),
+                ),
+            )
+        }
+
+        test("by traditional named function with arguments") {
+            val code = "(function foo(i) {})(0)"
+
+            val result = parser.run(code)
+            val program = result.stackTop
+
+            program shouldBe Program(
+                FunctionCall(
+                    EnclosedExpression(
+                        FunctionExpression(
+                            FunctionExpression.Parameters()
+                                .withParameter("i"),
+                            BlockStatement(),
+                        ),
+                    ),
+                    Number.SimpleNumber.IntegerNumber(0),
                 ),
             )
         }
