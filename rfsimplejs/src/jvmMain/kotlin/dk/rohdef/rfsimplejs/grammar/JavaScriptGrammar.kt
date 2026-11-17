@@ -1,5 +1,7 @@
 package dk.rohdef.rfsimplejs.grammar
 
+import arrow.core.Some
+import arrow.core.none
 import com.github.mpe85.grampa.createGrammar
 import com.github.mpe85.grampa.grammar.AbstractGrammar
 import com.github.mpe85.grampa.rule.Rule
@@ -121,6 +123,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         forStatement(),
         whileStatement(),
         switchStatement(),
+        tryCatchStatement(),
     )
 
     open fun simpleStatement(): Rule<Statement> = choice(
@@ -500,6 +503,99 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
         sequence(string("default"), zeroOrMore(whitespace()), colon),
         rightCurlyBracket,
+    )
+
+    open fun tryCatchStatement(): Rule<Statement> = sequence(
+        string("try"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        zeroOrMore(whitespace()),
+        choice(
+            tryCatchWithParameterAndFinally(),
+            tryCatchWithoutParameterAndFinally(),
+            tryCatchWithParameter(),
+            tryCatchWithoutParameter(),
+            tryFinally(),
+        ),
+    )
+
+    open fun tryCatchWithParameterAndFinally(): Rule<Statement> = sequence(
+        string("catch"),
+        zeroOrMore(whitespace()),
+        leftParenthesis,
+        zeroOrMore(whitespace()),
+        identifierGrammar.start(),
+        zeroOrMore(whitespace()),
+        rightParenthesis,
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        zeroOrMore(whitespace()),
+        string("finally"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        push {
+            val finallyBlock = pop(it) as BlockStatement
+            val catchBlock = pop(it) as BlockStatement
+            val catchParam = pop(it) as Identifier
+            val tryBlock = pop(it) as BlockStatement
+            TryCatch(tryBlock, Some(catchParam), catchBlock, finallyBlock)
+        },
+    )
+
+    open fun tryCatchWithoutParameterAndFinally(): Rule<Statement> = sequence(
+        string("catch"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        zeroOrMore(whitespace()),
+        string("finally"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        push {
+            val finallyBlock = pop(it) as BlockStatement
+            val catchBlock = pop(it) as BlockStatement
+            val tryBlock = pop(it) as BlockStatement
+            TryCatch(tryBlock, none(), catchBlock, finallyBlock)
+        },
+    )
+
+    open fun tryCatchWithParameter(): Rule<Statement> = sequence(
+        string("catch"),
+        zeroOrMore(whitespace()),
+        leftParenthesis,
+        zeroOrMore(whitespace()),
+        identifierGrammar.start(),
+        zeroOrMore(whitespace()),
+        rightParenthesis,
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        push {
+            val catchBlock = pop(it) as BlockStatement
+            val catchParam = pop(it) as Identifier
+            val tryBlock = pop(it) as BlockStatement
+            TryCatch(tryBlock, catchParam, catchBlock)
+        },
+    )
+
+    open fun tryCatchWithoutParameter(): Rule<Statement> = sequence(
+        string("catch"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        push {
+            val catchBlock = pop(it) as BlockStatement
+            val tryBlock = pop(it) as BlockStatement
+            TryCatch(tryBlock, catchBlock)
+        },
+    )
+
+    open fun tryFinally(): Rule<Statement> = sequence(
+        string("finally"),
+        zeroOrMore(whitespace()),
+        blockStatement(),
+        push {
+            val finallyBlock = pop(it) as BlockStatement
+            val tryBlock = pop(it) as BlockStatement
+            TryCatch(tryBlock = tryBlock, finallyBlock = finallyBlock)
+        },
     )
     open fun lambdaExpression(): Rule<Statement> = sequence(
         choice(

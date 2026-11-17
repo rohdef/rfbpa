@@ -59,6 +59,18 @@ data class TryCatch(
 
     constructor(
         tryBlock: BlockStatement,
+        catchParameter: Identifier,
+        catchBlock: BlockStatement,
+        finallyBlock: BlockStatement,
+    ) : this(
+        tryBlock,
+        Some(catchParameter),
+        catchBlock,
+        finallyBlock,
+    )
+
+    constructor(
+        tryBlock: BlockStatement,
         catchParameter: String,
         catchBlock: BlockStatement,
         finallyBlock: BlockStatement,
