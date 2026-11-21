@@ -2,11 +2,14 @@ package dk.rohdef.rfsimplejs.ast2.statement
 
 data class FunctionCall(
     val callee: Expression,
-    val parameters: List<Expression>,
+    val parameters: MutableList<Expression> = mutableListOf(),
 ) : Expression {
-    constructor(callee: Expression, vararg parameters: Expression) : this(callee, parameters.toList())
+    constructor(callee: Expression, vararg parameters: Expression) : this(callee, mutableListOf(*parameters))
 
-    fun withParameters(vararg newParameters: Expression) = FunctionCall(callee, parameters + newParameters.toList())
+    fun withParameters(vararg newParameters: Expression): FunctionCall {
+        parameters.addAll(newParameters)
+        return this
+    }
 
     override fun toCode() = "${callee.toCode()}(${parameters.joinToString(", ") { it.toCode() }})"
 }

@@ -17,7 +17,6 @@ import dk.rohdef.rfsimplejs.grammar.JavaScriptGrammar
 import io.kotest.core.annotation.DisplayName
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.datatest.withTests
-import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 
 @DisplayName("Declarations")
@@ -48,7 +47,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Variable(
-                    mapOf(
+                    mutableMapOf(
                         it.lvalue to it.expression
                     ),
                 ),
@@ -63,7 +62,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Variable(
-                    mapOf(
+                    mutableMapOf(
                         it.lvalue to it.expression
                     ),
                 ),
@@ -78,7 +77,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Variable(
-                    mapOf(
+                    mutableMapOf(
                         it.lvalue to it.expression,
                     ),
                 ),
@@ -91,7 +90,7 @@ class DeclarationTests : FunSpec({
         ) {
             val result = parser.run("var${it.lvalue.toCode()} \n= ${it.expression.toCode()}")
 
-            result.stackTop.shouldBeNull()
+            result.matched shouldBe false
         }
 
         test("identifier only") {
@@ -159,7 +158,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Let(
-                    mapOf(
+                    mutableMapOf(
                         it.lvalue to it.expression
                     ),
                 ),
@@ -173,7 +172,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Let(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("a") to Number.SimpleNumber.IntegerNumber(42.toBigInteger()),
                         Identifier("b") to Boolean.True,
                         Identifier("c") to Identifier("a"),
@@ -214,7 +213,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Let(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("foo") to Number.SimpleNumber.IntegerNumber(42.toBigInteger()),
                         Identifier("_b4r") to Boolean.True,
                         Identifier("\$yay") to StringLiteral("\\\"hello\\\""),
@@ -253,7 +252,7 @@ class DeclarationTests : FunSpec({
 
             result.stackTop shouldBe wrapping(
                 Declaration.Constant(
-                    mapOf(
+                    mutableMapOf(
                         it.lvalue to it.expression
                     ),
                 ),

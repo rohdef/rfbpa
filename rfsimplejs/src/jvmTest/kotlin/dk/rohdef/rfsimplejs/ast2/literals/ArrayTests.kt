@@ -60,7 +60,7 @@ class ArrayTests : FunSpec({
         val result = parser.run("[$arrayParts]")
 
         result.stackTop shouldBe wrapping(
-            ArrayLiteral(testSamples),
+            ArrayLiteral(testSamples.toMutableList()),
         )
     }
 
@@ -81,7 +81,7 @@ class ArrayTests : FunSpec({
             val result = parser.run(it)
 
             result.stackTop shouldBe wrapping(
-                ArrayLiteral(testSamples),
+                ArrayLiteral(testSamples.toMutableList()),
             )
         }
     }

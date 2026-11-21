@@ -31,7 +31,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    emptyList(),
+                    mutableListOf(),
                 ),
             )
         }
@@ -49,7 +49,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(),
@@ -73,7 +73,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
@@ -100,7 +100,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
@@ -129,7 +129,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Default(
                             BlockStatement(),
                         ),
@@ -152,7 +152,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Default(
                             BlockStatement(
                                 Return.Expression(Number.SimpleNumber.IntegerNumber(0)),
@@ -181,17 +181,17 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("action"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             StringLiteral("START"),
                             BlockStatement(
-                                FunctionCall(Identifier("start"), emptyList()),
+                                FunctionCall(Identifier("start"), mutableListOf()),
                             ),
                         ),
                         SwitchCase.Match(
                             StringLiteral("STOP"),
                             BlockStatement(
-                                FunctionCall(Identifier("stop"), emptyList()),
+                                FunctionCall(Identifier("stop"), mutableListOf()),
                             ),
                         ),
                     ),
@@ -217,7 +217,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("status"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(200),
                             BlockStatement(
@@ -258,7 +258,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Default(
                             BlockStatement(
                                 Return.Expression(Number.SimpleNumber.IntegerNumber(0)),
@@ -299,7 +299,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
@@ -345,7 +345,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("day"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(Number.SimpleNumber.IntegerNumber(1), BlockStatement()),
                         SwitchCase.Match(Number.SimpleNumber.IntegerNumber(2), BlockStatement()),
                         SwitchCase.Match(Number.SimpleNumber.IntegerNumber(3), BlockStatement()),
@@ -379,7 +379,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(Number.SimpleNumber.IntegerNumber(1), BlockStatement()),
                         SwitchCase.Default(
                             BlockStatement(Return.Expression(StringLiteral("fallback"))),
@@ -407,7 +407,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Boolean.True,
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Boolean.True,
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -435,7 +435,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     ArithmeticExpression.Addition(Identifier("a"), Identifier("b")),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(0),
                             BlockStatement(Return.Expression(StringLiteral("zero"))),
@@ -459,7 +459,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     LogicExpression.NonCoercingEquals(Identifier("x"), Identifier("y")),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Boolean.True,
                             BlockStatement(Return.Expression(StringLiteral("equal"))),
@@ -482,8 +482,8 @@ class SwitchTest : FunSpec({
 
             program shouldBe Program(
                 Switch(
-                    FunctionCall(Identifier("getType"), listOf(Identifier("item"))),
-                    listOf(
+                    FunctionCall(Identifier("getType"), mutableListOf(Identifier("item"))),
+                    mutableListOf(
                         SwitchCase.Match(
                             StringLiteral("string"),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -510,10 +510,10 @@ class SwitchTest : FunSpec({
                         Identifier("obj"),
                         ChainedCall(
                             Identifier("prop"),
-                            FunctionCall(Identifier("getValue"), emptyList()),
+                            FunctionCall(Identifier("getValue")),
                         ),
                     ),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(42),
                             BlockStatement(Return.Expression(Boolean.True)),
@@ -540,7 +540,7 @@ class SwitchTest : FunSpec({
                         Identifier("items"),
                         Number.SimpleNumber.IntegerNumber(0),
                     ),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             StringLiteral("first"),
                             BlockStatement(Return.Expression(Boolean.True)),
@@ -569,7 +569,7 @@ class SwitchTest : FunSpec({
                             Number.SimpleNumber.IntegerNumber(2),
                         ),
                     ),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(10),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(5))),
@@ -601,7 +601,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("val"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             StringLiteral("text"),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -639,7 +639,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("val"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             RegexLiteral("abc", "i"),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -669,7 +669,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("val"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Identifier("CONST_VAL"),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -700,12 +700,12 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
                                 Declaration.Constant(
-                                    mapOf(
+                                    mutableMapOf(
                                         Identifier("temp") to Number.SimpleNumber.IntegerNumber(100),
                                     ),
                                 ),
@@ -739,7 +739,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("x"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
@@ -771,13 +771,13 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("a"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(
                                 Switch(
                                     Identifier("b"),
-                                    listOf(
+                                    mutableListOf(
                                         SwitchCase.Match(
                                             Number.SimpleNumber.IntegerNumber(2),
                                             BlockStatement(Return.Expression(StringLiteral("nested"))),
@@ -815,7 +815,7 @@ class SwitchTest : FunSpec({
                         BlockStatement(
                             Switch(
                                 Identifier("x"),
-                                listOf(
+                                mutableListOf(
                                     SwitchCase.Match(
                                         Number.SimpleNumber.IntegerNumber(1),
                                         BlockStatement(Return.Expression(StringLiteral("one"))),
@@ -846,13 +846,13 @@ class SwitchTest : FunSpec({
 
             program shouldBe Program(
                 Declaration.Constant(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("fn") to FunctionExpression(
                             FunctionExpression.Parameters().withParameter("x"),
                             BlockStatement(
                                 Switch(
                                     Identifier("x"),
-                                    listOf(
+                                    mutableListOf(
                                         SwitchCase.Match(
                                             Number.SimpleNumber.IntegerNumber(0),
                                             BlockStatement(Return.Expression(Boolean.False)),
@@ -884,7 +884,7 @@ class SwitchTest : FunSpec({
             program shouldBe Program(
                 Switch(
                     Identifier("a"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Match(
                             Number.SimpleNumber.IntegerNumber(1),
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(1))),
@@ -893,7 +893,7 @@ class SwitchTest : FunSpec({
                 ),
                 Switch(
                     Identifier("b"),
-                    listOf(
+                    mutableListOf(
                         SwitchCase.Default(
                             BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(2))),
                         ),
@@ -905,7 +905,7 @@ class SwitchTest : FunSpec({
 
     context("toCode") {
         test("empty switch toCode") {
-            val switchStatement = Switch(Identifier("x"), emptyList())
+            val switchStatement = Switch(Identifier("x"), mutableListOf())
             switchStatement.toCode() shouldBe """
                 switch (x) {
                     
@@ -916,7 +916,7 @@ class SwitchTest : FunSpec({
         test("switch with cases and default toCode") {
             val switchStatement = Switch(
                 Identifier("x"),
-                listOf(
+                mutableListOf(
                     SwitchCase.Match(
                         Number.SimpleNumber.IntegerNumber(1),
                         BlockStatement(Return.Expression(Number.SimpleNumber.IntegerNumber(10))),

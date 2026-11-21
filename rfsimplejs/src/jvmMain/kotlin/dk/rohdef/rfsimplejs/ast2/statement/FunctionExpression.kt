@@ -9,17 +9,20 @@ data class FunctionExpression(
     override fun toCode() = "function (${parameters.toCode()}) {\n${body.toCode() }}\n}"
 
     data class Parameters(
-        val parameters: List<Parameter>,
+        val parameters: MutableList<Parameter> = mutableListOf(),
     ) : Statement {
         override fun toCode() = parameters.joinToString(", ") { it.toCode() }
 
-        constructor(vararg parameters: Parameter) : this(parameters.toList())
+        constructor(vararg parameters: Parameter) : this(mutableListOf(*parameters))
 
         fun withParameter(identifier: String) = withParameter(Parameter.IdentifierParameter(identifier, Undefined))
         fun withParameter(identifier: Identifier) = withParameter(Parameter.IdentifierParameter(identifier, Undefined))
         fun withParameter(identifier: String, value: Expression) = withParameter(Parameter.IdentifierParameter(identifier, value))
         fun withParameter(identifier: Identifier, value: Expression) = withParameter(Parameter.IdentifierParameter(identifier, value))
-        fun withParameter(parameter: Parameter) = copy(parameters = parameters + parameter)
+        fun withParameter(parameter: Parameter): Parameters {
+            parameters.add(parameter)
+            return this
+        }
     }
 
     sealed interface Parameter : Expression {
@@ -35,27 +38,33 @@ data class FunctionExpression(
         }
 
         data class ObjectDestructure(
-            val properties: List<Parameter> = emptyList(),
+            val properties: MutableList<Parameter> = mutableListOf(),
         ) : Parameter {
-            constructor(vararg properties: Parameter) : this(properties.toList())
+            constructor(vararg properties: Parameter) : this(mutableListOf(*properties))
 
             override fun toCode(): String {
                 TODO("Not yet implemented")
             }
 
-            fun withProperty(property: Parameter) = copy(properties = properties + property)
+            fun withProperty(property: Parameter): ObjectDestructure {
+                properties.add(property)
+                return this
+            }
         }
 
         data class ArrayDestructure(
-            val elements: List<Parameter> = emptyList(),
+            val elements: MutableList<Parameter> = mutableListOf(),
         ) : Parameter {
-            constructor(vararg elements: Parameter) : this(elements.toList())
+            constructor(vararg elements: Parameter) : this(mutableListOf(*elements))
 
             override fun toCode(): String {
                 TODO("Not yet implemented")
             }
 
-            fun withElement(element: Parameter) = copy(elements = elements + element)
+            fun withElement(element: Parameter): ArrayDestructure {
+                elements.add(element)
+                return this
+            }
         }
     }
 }

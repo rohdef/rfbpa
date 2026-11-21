@@ -4,13 +4,13 @@ import com.github.mpe85.grampa.createGrammar
 import com.github.mpe85.grampa.parser.Parser
 import dk.rohdef.rfsimplejs.ast2.Declaration
 import dk.rohdef.rfsimplejs.ast2.Program
-import dk.rohdef.rfsimplejs.ast2.statement.*
+import dk.rohdef.rfsimplejs.ast2.statement.ChainedCall
+import dk.rohdef.rfsimplejs.ast2.statement.FunctionCall
+import dk.rohdef.rfsimplejs.ast2.statement.Identifier
+import dk.rohdef.rfsimplejs.ast2.statement.Return
 import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.ArithmeticExpression
-import dk.rohdef.rfsimplejs.ast2.statement.literals.ArrayLiteral
+import dk.rohdef.rfsimplejs.ast2.statement.literals.*
 import dk.rohdef.rfsimplejs.ast2.statement.literals.Number
-import dk.rohdef.rfsimplejs.ast2.statement.literals.ObjectLiteral
-import dk.rohdef.rfsimplejs.ast2.statement.literals.StringLiteral
-import dk.rohdef.rfsimplejs.ast2.statement.literals.TemplateLiteral
 import dk.rohdef.rfsimplejs.ast2.statement.literals.TemplateLiteral.TemplateLiteralPart.ExpressionPart
 import dk.rohdef.rfsimplejs.ast2.statement.literals.TemplateLiteral.TemplateLiteralPart.StringPart
 import dk.rohdef.rfsimplejs.ast2.statement.logic.TernaryExpression
@@ -33,7 +33,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    emptyList(),
+                    mutableListOf(),
                 ),
             )
         }
@@ -46,7 +46,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("Hello, world!"),
                     ),
                 ),
@@ -61,7 +61,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("What a wonderful thing you are!"),
                     ),
                 ),
@@ -76,7 +76,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("line 1\nline 2\nline 3"),
                     ),
                 ),
@@ -93,7 +93,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             Identifier("x"),
                         ),
@@ -110,7 +110,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             Number.SimpleNumber.IntegerNumber(42),
                         ),
@@ -127,7 +127,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             ArithmeticExpression.Addition(
                                 Number.SimpleNumber.IntegerNumber(1),
@@ -147,11 +147,11 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             FunctionCall(
                                 Identifier("getValue"),
-                                emptyList(),
+                                mutableListOf(),
                             ),
                         ),
                     ),
@@ -167,7 +167,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             Identifier("x"),
                         ),
@@ -189,7 +189,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             Identifier("name"),
                         ),
@@ -207,7 +207,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("Hello "),
                         ExpressionPart(
                             Identifier("name"),
@@ -225,7 +225,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("Hello "),
                         ExpressionPart(
                             Identifier("name"),
@@ -244,7 +244,7 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("prefix "),
                         ExpressionPart(
                             Identifier("a"),
@@ -270,12 +270,12 @@ class TemplateLiteralTests : FunSpec({
             program shouldBe Program(
                 ArithmeticExpression.Addition(
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("Hello "),
                         ),
                     ),
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("world!"),
                         ),
                     ),
@@ -292,7 +292,7 @@ class TemplateLiteralTests : FunSpec({
             program shouldBe Program(
                 ArithmeticExpression.Addition(
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("Hello "),
                             ExpressionPart(
                                 Identifier("a"),
@@ -300,7 +300,7 @@ class TemplateLiteralTests : FunSpec({
                         ),
                     ),
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart(" "),
                             ExpressionPart(
                                 Identifier("b"),
@@ -322,7 +322,7 @@ class TemplateLiteralTests : FunSpec({
                 ArithmeticExpression.Addition(
                     StringLiteral("Hello "),
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             ExpressionPart(
                                 Identifier("name"),
                             ),
@@ -342,7 +342,7 @@ class TemplateLiteralTests : FunSpec({
             program shouldBe Program(
                 ArithmeticExpression.Addition(
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("Greetings "),
                             ExpressionPart(
                                 Identifier("title"),
@@ -365,11 +365,11 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("Outer "),
                         ExpressionPart(
                             TemplateLiteral(
-                                listOf(
+                                mutableListOf(
                                     StringPart("inner "),
                                     ExpressionPart(
                                         Identifier("x"),
@@ -390,13 +390,13 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         StringPart("Hello "),
                         ExpressionPart(
                             TernaryExpression(
                                 Identifier("isFormal"),
                                 TemplateLiteral(
-                                    listOf(
+                                    mutableListOf(
                                         StringPart("Sir "),
                                         ExpressionPart(
                                             Identifier("lastName"),
@@ -419,10 +419,10 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 TemplateLiteral(
-                    listOf(
+                    mutableListOf(
                         ExpressionPart(
                             TemplateLiteral(
-                                listOf(
+                                mutableListOf(
                                     StringPart("nested"),
                                 ),
                             ),
@@ -442,9 +442,9 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 Declaration.Constant(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("message") to TemplateLiteral(
-                            listOf(
+                            mutableListOf(
                                 StringPart("Hello, "),
                                 ExpressionPart(
                                     Identifier("name"),
@@ -466,7 +466,7 @@ class TemplateLiteralTests : FunSpec({
             program shouldBe Program(
                 Return.Expression(
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("Result: "),
                             ExpressionPart(
                                 Identifier("value"),
@@ -488,9 +488,9 @@ class TemplateLiteralTests : FunSpec({
                     Identifier("console"),
                     FunctionCall(
                         Identifier("log"),
-                        listOf(
+                        mutableListOf(
                             TemplateLiteral(
-                                listOf(
+                                mutableListOf(
                                     StringPart("User: "),
                                     ExpressionPart(
                                         Identifier("username"),
@@ -511,14 +511,14 @@ class TemplateLiteralTests : FunSpec({
 
             program shouldBe Program(
                 ArrayLiteral(
-                    listOf(
+                    mutableListOf(
                         TemplateLiteral(
-                            listOf(
+                            mutableListOf(
                                 StringPart("first"),
                             ),
                         ),
                         TemplateLiteral(
-                            listOf(
+                            mutableListOf(
                                 StringPart("second: "),
                                 ExpressionPart(
                                     Identifier("x"),
@@ -540,7 +540,7 @@ class TemplateLiteralTests : FunSpec({
                 ObjectLiteral().withProperty(
                     Identifier("greeting"),
                     TemplateLiteral(
-                        listOf(
+                        mutableListOf(
                             StringPart("Hi, "),
                             ExpressionPart(
                                 Identifier("user"),

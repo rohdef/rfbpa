@@ -394,7 +394,7 @@ class RegexTest : FunSpec({
 
             program shouldBe Program(
                 Declaration.Constant(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("pattern") to RegexLiteral("abc", "i"),
                     ),
                 ),
@@ -409,7 +409,7 @@ class RegexTest : FunSpec({
 
             program shouldBe Program(
                 Declaration.Let(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("re") to RegexLiteral("[0-9]+"),
                     ),
                 ),
@@ -424,7 +424,7 @@ class RegexTest : FunSpec({
 
             program shouldBe Program(
                 Declaration.Variable(
-                    mapOf(
+                    mutableMapOf(
                         Identifier("regex") to RegexLiteral("\\w+", "g"),
                     ),
                 ),
@@ -467,7 +467,7 @@ class RegexTest : FunSpec({
             program shouldBe Program(
                 FunctionCall(
                     Identifier("testRegex"),
-                    listOf(
+                    mutableListOf(
                         RegexLiteral("abc"),
                     ),
                 ),
@@ -485,7 +485,7 @@ class RegexTest : FunSpec({
                     Identifier("str"),
                     FunctionCall(
                         Identifier("replace"),
-                        listOf(
+                        mutableListOf(
                             RegexLiteral("foo", "g"),
                             StringLiteral("bar"),
                         ),

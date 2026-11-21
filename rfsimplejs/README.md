@@ -11,7 +11,6 @@ JavaScript contructs for modules (`import`, `export`, etc.) is currently not sup
 
 - statement
   - class
-  - all module logic, export, import etc.b
-  - bitwise assignment logic
+  - all module logic, export, import etc.
 
 Probably a good idea to support empty statements as a unit, rather than using block (it is kind of a hack)

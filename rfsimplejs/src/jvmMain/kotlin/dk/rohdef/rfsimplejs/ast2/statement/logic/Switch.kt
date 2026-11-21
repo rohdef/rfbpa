@@ -6,9 +6,9 @@ import dk.rohdef.rfsimplejs.ast2.statement.Statement
 
 data class Switch(
     val subject: Expression,
-    val cases: List<SwitchCase> = emptyList(),
+    val cases: MutableList<SwitchCase> = mutableListOf(),
 ) : Statement {
-    constructor(subject: Expression, vararg cases: SwitchCase) : this(subject, cases.toList())
+    constructor(subject: Expression, vararg cases: SwitchCase) : this(subject, mutableListOf(*cases))
 
     override fun toCode() = """
             switch (${subject.toCode()}) {
@@ -16,7 +16,10 @@ data class Switch(
             }
         """.trimIndent()
 
-    fun withCase(case: SwitchCase) = copy(cases = cases + case)
+    fun withCase(case: SwitchCase): Switch {
+        cases.add(case)
+        return this
+    }
 }
 
 sealed interface SwitchCase : Statement {

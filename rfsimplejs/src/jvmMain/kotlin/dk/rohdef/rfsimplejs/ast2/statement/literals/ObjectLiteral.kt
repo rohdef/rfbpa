@@ -3,9 +3,9 @@ package dk.rohdef.rfsimplejs.ast2.statement.literals
 import dk.rohdef.rfsimplejs.ast2.statement.Expression
 
 data class ObjectLiteral(
-    val properties: Map<Expression, Expression>,
+    val properties: MutableMap<Expression, Expression> = mutableMapOf(),
 ) : SyntaticLiteral {
-    constructor(vararg properties: Pair<Expression, Expression>) : this(properties.toMap())
+    constructor(vararg properties: Pair<Expression, Expression>) : this(mutableMapOf(*properties))
 
     override fun toCode() = """
         {
@@ -13,5 +13,8 @@ data class ObjectLiteral(
         }
     """.trimIndent()
 
-    fun withProperty(key: Expression, expression: Expression) = this.copy(properties = properties + (key to expression))
+    fun withProperty(key: Expression, expression: Expression): ObjectLiteral {
+        properties[key] = expression
+        return this
+    }
 }

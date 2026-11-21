@@ -296,7 +296,7 @@ class BreakAndContinueTest : FunSpec({
                         ),
                         FunctionCall(
                             Identifier("process"),
-                            listOf(Identifier("count")),
+                            mutableListOf(Identifier("count")),
                         ),
                     ),
                 ),

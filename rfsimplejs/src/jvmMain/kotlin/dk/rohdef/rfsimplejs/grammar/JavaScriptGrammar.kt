@@ -2,7 +2,6 @@ package dk.rohdef.rfsimplejs.grammar
 
 import arrow.core.Some
 import arrow.core.none
-import com.github.mpe85.grampa.createGrammar
 import com.github.mpe85.grampa.grammar.AbstractGrammar
 import com.github.mpe85.grampa.rule.Rule
 import dk.rohdef.rfsimplejs.ast2.Declaration
@@ -12,163 +11,255 @@ import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.ArithmeticExpressio
 import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.BitwiseExpression
 import dk.rohdef.rfsimplejs.ast2.statement.binaryExpressions.LogicExpression
 import dk.rohdef.rfsimplejs.ast2.statement.literals.*
-import dk.rohdef.rfsimplejs.ast2.statement.literals.Boolean
+import dk.rohdef.rfsimplejs.ast2.statement.literals.Number
 import dk.rohdef.rfsimplejs.ast2.statement.logic.*
-import dk.rohdef.rfsimplejs.grammar.literal.LiteralGrammar
-import dk.rohdef.rfsimplejs.grammar.literal.NumberGrammar
-import dk.rohdef.rfsimplejs.grammar.literal.RegexGrammar
-import dk.rohdef.rfsimplejs.grammar.literal.StringGrammar
+import java.math.BigInteger
+import dk.rohdef.rfsimplejs.ast2.statement.literals.Boolean as AstBoolean
 
 open class JavaScriptGrammar : AbstractGrammar<Statement>() {
-    private val numberGrammar = NumberGrammar::class.createGrammar()
-    private val stringGrammar = StringGrammar::class.createGrammar()
-    private val regexGrammar = RegexGrammar::class.createGrammar()
-    private val identifierGrammar = IdentifierGrammar::class.createGrammar()
-    private val literalGrammar = LiteralGrammar::class.createGrammar(
-        numberGrammar,
-        stringGrammar,
-        regexGrammar,
-    )
-
     override fun start(): Rule<Statement> = program() + eoi()
 
     open fun program(): Rule<Statement> = sequence(
         zeroOrMore(ignorable()),
-        push { BlockStatement() },
-        topLevel(),
-        push {
-            require(it.stack.size == 1)
-            val blockStatement = pop(it) as BlockStatement
-            Program(blockStatement.statements)
-        }
+        choice(
+            sequence(
+                statementList(),
+                zeroOrMore(ignorable()),
+                push {
+                    val block = pop(it) as BlockStatement
+                    Program(block.statements)
+                },
+            ),
+            sequence(
+                eoi(),
+                push { Program(emptyList()) },
+            ),
+        ),
     )
 
-    open fun topLevel(): Rule<Statement> = sequence(
-        optional(statementList()),
-        zeroOrMore(ignorable()),
+    open fun topLevel(): Rule<Statement> = choice(
+        sequence(
+            test(choice(rightCurlyBracket, eoi())),
+            push { BlockStatement() },
+        ),
+        sequence(
+            statementList(),
+            zeroOrMore(ignorable()),
+        ),
     )
 
     open fun statementList(): Rule<Statement> = sequence(
+        zeroOrMore(ignorable()),
+        push { BlockStatement() },
         topLevelItem(),
+        // TODO is this actually faster than it's counterpart?
+        action {
+            val statement = it.stack.pop()
+            val block = it.stack.peek() as BlockStatement
+            block.withStatement(statement)
+            true
+        },
         zeroOrMore(
-            choice(
-                sequence(
-                    zeroOrMore(ignorable()),
-                    testNot(choice(rightCurlyBracket, eoi())),
-                    topLevelItem(),
-                ),
-                sequence(
-                    semiColon,
-                    zeroOrMore(ignorable()),
-                ),
+            sequence(
+                zeroOrMore(ignorable()),
+                testNot(choice(rightCurlyBracket, eoi())),
+                topLevelItem(),
+                action {
+                    val statement = it.stack.pop()
+                    val block = it.stack.peek() as BlockStatement
+                    block.withStatement(statement)
+                    true
+                },
             ),
         ),
-        optional(semiColon),
     )
 
     open fun topLevelItem(): Rule<Statement> = choice(
-        blockEndedTopLevelItem(),
-        simpleTopLevelItem(),
-        blockStatementItem(),
-    )
-
-    open fun blockEndedTopLevelItem(): Rule<Statement> = sequence(
-        blockEndedStatement(),
-        push {
-            val statement = pop(it)
-            val blockStatment = pop(it) as BlockStatement
-
-            blockStatment.withStatement(statement)
-        },
-    )
-
-    open fun simpleTopLevelItem(): Rule<Statement> = sequence(
-        simpleStatement(),
-        push {
-            val statement = pop(it)
-            val blockStatment = pop(it) as BlockStatement
-
-            blockStatment.withStatement(statement)
-        },
-        zeroOrMore(sameLineWhitespace()),
-        test(choice(semiColon, lf(), cr(), rightCurlyBracket, eoi())),
-    )
-
-    open fun blockStatementItem(): Rule<Statement> = sequence(
-        blockStatement(),
-        push {
-            val statement = pop(it)
-            val blockStatment = pop(it) as BlockStatement
-
-            blockStatment.withStatement(statement)
-        },
-    )
-
-    open fun blockEndedStatement(): Rule<Statement> = choice(
-        functionDeclaration(),
-        ifStatement(),
-        forInStatement(),
-        forStatement(),
-        whileStatement(),
-        switchStatement(),
-        tryCatchStatement(),
-    )
-
-    open fun simpleStatement(): Rule<Statement> = choice(
-        declaration(),
-        breakStatement(),
-        continueStatement(),
+        sequence(
+            test(char('v')),
+            sequence(
+                test(sequence(string("var"), oneOrMore(sameLineWhitespace()))),
+                variable(),
+            ),
+        ),
+        sequence(
+            test(char('i')),
+            sequence(
+                test(sequence(string("if"), zeroOrMore(whitespace()), char('('))),
+                ifStatement(),
+            ),
+        ),
+        sequence(
+            test(char('f')),
+            choice(
+                sequence(test(sequence(string("function"), oneOrMore(whitespace()))), functionDeclaration()),
+                sequence(
+                    test(sequence(string("for"), zeroOrMore(whitespace()), char('('))),
+                    choice(
+                        // TODO would we win by moving this to the for? It seems cleaner
+                        sequence(
+                            test(sequence(string("for"), zeroOrMore(whitespace()), char('('), zeroOrMore(whitespace()), optional(choice(string("var"), string("let"), string("const"))), zeroOrMore(whitespace()), identifier(), oneOrMore(whitespace()), string("in"), testNot(identifierChars()))),
+                            forInStatement(),
+                        ),
+                        forStatement(),
+                    ),
+                ),
+            ),
+        ),
+        sequence(
+            test(char('l')),
+            sequence(
+                test(sequence(string("let"), oneOrMore(sameLineWhitespace()))),
+                let(),
+            ),
+        ),
+        sequence(
+            test(char('c')),
+            choice(
+                sequence(test(sequence(string("const"), oneOrMore(sameLineWhitespace()))), constant()),
+                sequence(test(string("continue")), continueStatement()),
+            ),
+        ),
+        sequence(
+            test(char('w')),
+            sequence(
+                test(sequence(string("while"), zeroOrMore(whitespace()), char('('))),
+                whileStatement(),
+            ),
+        ),
+        sequence(
+            test(char('s')),
+            sequence(
+                test(sequence(string("switch"), zeroOrMore(whitespace()), char('('))),
+                switchStatement(),
+            ),
+        ),
+        sequence(
+            test(char('t')),
+            sequence(
+                test(sequence(string("try"), zeroOrMore(whitespace()), char('{'))),
+                tryCatchStatement(),
+            ),
+        ),
+        sequence(
+            test(char('b')),
+            sequence(
+                test(string("break")),
+                breakStatement(),
+            ),
+        ),
         expression(),
+        blockStatement(),
     )
 
     open fun statement(): Rule<Statement> = sequence(
-        choice(
-            blockEndedStatement(),
-            simpleStatement(),
-            blockStatement(),
-        ),
+        topLevelItem(),
         zeroOrMore(sameLineWhitespace()),
     )
 
     open fun breakStatement(): Rule<Statement> = sequence(
+        test(char('b')),
         string("break"),
         push { Break },
     )
 
     open fun continueStatement(): Rule<Statement> = sequence(
+        test(char('c')),
         string("continue"),
         push { Continue },
     )
 
-    open fun assignment(): Rule<Statement> = sequence(
-        primaryExpression(),
-        zeroOrMore(sameLineWhitespace()),
-        choice(
-            assignmentFactory(string("+=")) { target, expr -> ArithmeticExpression.Addition(target, expr) },
-            assignmentFactory(string("-=")) { target, expr -> ArithmeticExpression.Subtraction(target, expr) },
-            assignmentFactory(string("*=")) { target, expr -> ArithmeticExpression.Multiplication(target, expr) },
-            assignmentFactory(string("/=")) { target, expr -> ArithmeticExpression.Division(target, expr) },
-            assignmentFactory(string("%=")) { target, expr -> ArithmeticExpression.Modulo(target, expr) },
-            assignmentFactory(sequence(equalChar, testNot(choice(equalChar, char('>'))))) { _, expr -> expr },
+    open fun assignmentOperator(): Rule<Statement> = choice(
+        sequence(
+            test(char('=')),
+            simpleAssignment(),
+        ),
+        sequence(
+            test(char('+')),
+            addAssignment(),
+        ),
+        sequence(
+            test(char('-')),
+            subAssignment(),
+        ),
+        sequence(
+            test(char('*')),
+            mulAssignment(),
+        ),
+        sequence(
+            test(char('/')),
+            divAssignment(),
+        ),
+        sequence(
+            test(char('%')),
+            modAssignment(),
         ),
     )
 
-    open fun assignmentFactory(
-        operator: Rule<Statement>,
-        valueTransformer: (Expression, Expression) -> Expression,
-    ): Rule<Statement> = sequence(
-        operator,
+    open fun addAssignment(): Rule<Statement> = sequence(
+        string("+="),
         zeroOrMore(whitespace()),
-        choice(
-            assignment(),
-            expression(),
-        ),
-        zeroOrMore(whitespace()),
+        expression(),
         push {
             val expression = pop(it) as Expression
             val target = pop(it) as Expression
+            Assignment(target, ArithmeticExpression.Addition(target, expression))
+        },
+    )
 
-            Assignment(target, valueTransformer(target, expression))
+    open fun subAssignment(): Rule<Statement> = sequence(
+        string("-="),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            val target = pop(it) as Expression
+            Assignment(target, ArithmeticExpression.Subtraction(target, expression))
+        },
+    )
+
+    open fun mulAssignment(): Rule<Statement> = sequence(
+        string("*="),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            val target = pop(it) as Expression
+            Assignment(target, ArithmeticExpression.Multiplication(target, expression))
+        },
+    )
+
+    open fun divAssignment(): Rule<Statement> = sequence(
+        string("/="),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            val target = pop(it) as Expression
+            Assignment(target, ArithmeticExpression.Division(target, expression))
+        },
+    )
+
+    open fun modAssignment(): Rule<Statement> = sequence(
+        string("%="),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            val target = pop(it) as Expression
+            Assignment(target, ArithmeticExpression.Modulo(target, expression))
+        },
+    )
+
+    open fun simpleAssignment(): Rule<Statement> = sequence(
+        equalChar,
+        testNot(choice(equalChar, char('>'))),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            val target = pop(it) as Expression
+            Assignment(target, expression)
         },
     )
 
@@ -190,14 +281,24 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
         choice(
             sequence(
+                test(
+                    choice(
+                        string("else"),
+                        sequence(
+                            oneOrMore(ignorable()),
+                            string("else"),
+                            testNot(identifierChars()),
+                        ),
+                    ),
+                ),
                 zeroOrMore(ignorable()),
                 string("else"),
+                testNot(identifierChars()),
                 zeroOrMore(whitespace()),
                 choice(
                     blockStatement(),
                     statement(),
                 ),
-                zeroOrMore(whitespace()),
                 push {
                     val elseAction = pop(it)
                     val thenAction = pop(it)
@@ -223,11 +324,51 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         leftParenthesis,
         zeroOrMore(whitespace()),
 
-        forInVariable(),
+        choice(
+            sequence(
+                string("var"),
+                oneOrMore(whitespace()),
+                identifier(),
+                oneOrMore(whitespace()),
+                string("in"),
+                testNot(identifierChars()),
+                push {
+                    val identifier = pop(it) as Identifier
+                    Declaration.Variable(identifier to Undefined)
+                },
+            ),
+            sequence(
+                string("let"),
+                oneOrMore(whitespace()),
+                identifier(),
+                oneOrMore(whitespace()),
+                string("in"),
+                testNot(identifierChars()),
+                push {
+                    val identifier = pop(it) as Identifier
+                    Declaration.Let(identifier to Undefined)
+                },
+            ),
+            sequence(
+                string("const"),
+                oneOrMore(whitespace()),
+                identifier(),
+                oneOrMore(whitespace()),
+                string("in"),
+                testNot(identifierChars()),
+                push {
+                    val identifier = pop(it) as Identifier
+                    Declaration.Constant(identifier to Undefined)
+                },
+            ),
+            sequence(
+                identifier(),
+                oneOrMore(whitespace()),
+                string("in"),
+                testNot(identifierChars()),
+            ),
+        ),
 
-        oneOrMore(whitespace()),
-        string("in"),
-        testNot(identifierGrammar.identifierChars()),
         zeroOrMore(whitespace()),
 
         expression(),
@@ -250,42 +391,24 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         },
     )
 
-    open fun forInVariable(): Rule<Statement> = choice(
-        sequence(
-            string("var"),
-            oneOrMore(whitespace()),
-            identifierGrammar.start(),
-            push {
-                val identifier = pop(it) as Identifier
-                Declaration.Variable(identifier to Undefined)
-            },
-        ),
-        sequence(
-            string("let"),
-            oneOrMore(whitespace()),
-            identifierGrammar.start(),
-            push {
-                val identifier = pop(it) as Identifier
-                Declaration.Let(identifier to Undefined)
-            },
-        ),
-        sequence(
-            string("const"),
-            oneOrMore(whitespace()),
-            identifierGrammar.start(),
-            push {
-                val identifier = pop(it) as Identifier
-                Declaration.Constant(identifier to Undefined)
-            },
-        ),
-        identifierGrammar.start(),
-    )
-
     open fun forStatements(): Rule<Statement> = choice(
+        sequence(
+            test(anyOfChars(";)")),
+            push { BlockStatement() },
+        ),
         sequence(
             statement(),
             optional(
                 sequence(
+                    test(
+                        choice(
+                            comma,
+                            sequence(
+                                oneOrMore(whitespace()),
+                                comma,
+                            ),
+                        ),
+                    ),
                     push {
                         val first = pop(it)
                         BlockStatement(first)
@@ -323,8 +446,11 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
         zeroOrMore(whitespace()),
         choice(
+            sequence(
+                test(semiColon),
+                push { AstBoolean.True },
+            ),
             expression(),
-            push { Boolean.True },
         ),
         zeroOrMore(whitespace()),
 
@@ -395,7 +521,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
         push {
             val subject = pop(it) as Expression
-            Switch(subject, emptyList())
+            Switch(subject, mutableListOf())
         },
         zeroOrMore(
             switchCase(),
@@ -425,7 +551,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         colon,
         zeroOrMore(ignorable()),
 
-        push { BlockStatement() },
         switchCaseBody(),
 
         push {
@@ -442,7 +567,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         colon,
         zeroOrMore(ignorable()),
 
-        push { BlockStatement() },
         switchCaseBody(),
 
         push {
@@ -453,23 +577,31 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun switchCaseBody(): Rule<Statement> = sequence(
+        push { BlockStatement() },
         optional(
             sequence(
                 switchCaseItem(),
+                // TODO is this actually faster?
+                action {
+                    val statement = it.stack.pop()
+                    val block = it.stack.peek() as BlockStatement
+                    block.withStatement(statement)
+                    true
+                },
                 zeroOrMore(
-                    choice(
-                        sequence(
-                            zeroOrMore(ignorable()),
-                            testNot(switchCaseTerminator()),
-                            switchCaseItem(),
-                        ),
-                        sequence(
-                            semiColon,
-                            zeroOrMore(ignorable()),
-                        ),
+                    sequence(
+                        zeroOrMore(ignorable()),
+                        testNot(switchCaseTerminator()),
+                        switchCaseItem(),
+                        // TODO is this actually faster?
+                        action {
+                            val statement = it.stack.pop()
+                            val block = it.stack.peek() as BlockStatement
+                            block.withStatement(statement)
+                            true
+                        },
                     ),
                 ),
-                optional(semiColon),
             ),
         ),
         zeroOrMore(ignorable()),
@@ -477,18 +609,27 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
     open fun switchCaseItem(): Rule<Statement> = sequence(
         testNot(switchCaseTerminator()),
-        topLevelItem(),
+        choice(
+            blockStatement(),
+            topLevelItem(),
+        ),
     )
 
     open fun switchCaseTerminator(): Rule<Statement> = choice(
         sequence(
-            string("case"),
-            choice(
-                oneOrMore(whitespace()),
-                test(leftParenthesis),
+            test(char('c')),
+            sequence(
+                string("case"),
+                choice(
+                    oneOrMore(whitespace()),
+                    test(leftParenthesis),
+                ),
             ),
         ),
-        sequence(string("default"), zeroOrMore(whitespace()), colon),
+        sequence(
+            test(char('d')),
+            sequence(string("default"), zeroOrMore(whitespace()), colon),
+        ),
         rightCurlyBracket,
     )
 
@@ -498,133 +639,64 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         blockStatement(),
         zeroOrMore(whitespace()),
         choice(
-            tryCatchWithParameterAndFinally(),
-            tryCatchWithoutParameterAndFinally(),
-            tryCatchWithParameter(),
-            tryCatchWithoutParameter(),
-            tryFinally(),
+            sequence(
+                string("catch"),
+                zeroOrMore(whitespace()),
+                choice(
+                    sequence(
+                        leftParenthesis,
+                        zeroOrMore(whitespace()),
+                        identifier(),
+                        zeroOrMore(whitespace()),
+                        rightParenthesis,
+                    ),
+                    push { Identifier("") },
+                ),
+                zeroOrMore(whitespace()),
+                blockStatement(),
+                zeroOrMore(whitespace()),
+                choice(
+                    sequence(
+                        string("finally"),
+                        zeroOrMore(whitespace()),
+                        blockStatement(),
+                        push {
+                            val finallyBlock = pop(it) as BlockStatement
+                            val catchBlock = pop(it) as BlockStatement
+                            val catchParam = pop(it) as Identifier
+                            val tryBlock = pop(it) as BlockStatement
+                            TryCatch(tryBlock, if (catchParam.name.isEmpty()) none() else Some(catchParam), catchBlock, finallyBlock)
+                        },
+                    ),
+                    push {
+                        val catchBlock = pop(it) as BlockStatement
+                        val catchParam = pop(it) as Identifier
+                        val tryBlock = pop(it) as BlockStatement
+                        if (catchParam.name.isEmpty()) {
+                            TryCatch(tryBlock, catchBlock)
+                        } else {
+                            TryCatch(tryBlock, catchParam, catchBlock)
+                        }
+                    },
+                ),
+            ),
+            sequence(
+                string("finally"),
+                zeroOrMore(whitespace()),
+                blockStatement(),
+                push {
+                    val finallyBlock = pop(it) as BlockStatement
+                    val tryBlock = pop(it) as BlockStatement
+                    TryCatch(tryBlock = tryBlock, finallyBlock = finallyBlock)
+                },
+            ),
         ),
     )
-
-    open fun tryCatchWithParameterAndFinally(): Rule<Statement> = sequence(
-        string("catch"),
-        zeroOrMore(whitespace()),
-        leftParenthesis,
-        zeroOrMore(whitespace()),
-        identifierGrammar.start(),
-        zeroOrMore(whitespace()),
-        rightParenthesis,
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        zeroOrMore(whitespace()),
-        string("finally"),
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        push {
-            val finallyBlock = pop(it) as BlockStatement
-            val catchBlock = pop(it) as BlockStatement
-            val catchParam = pop(it) as Identifier
-            val tryBlock = pop(it) as BlockStatement
-            TryCatch(tryBlock, Some(catchParam), catchBlock, finallyBlock)
-        },
-    )
-
-    open fun tryCatchWithoutParameterAndFinally(): Rule<Statement> = sequence(
-        string("catch"),
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        zeroOrMore(whitespace()),
-        string("finally"),
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        push {
-            val finallyBlock = pop(it) as BlockStatement
-            val catchBlock = pop(it) as BlockStatement
-            val tryBlock = pop(it) as BlockStatement
-            TryCatch(tryBlock, none(), catchBlock, finallyBlock)
-        },
-    )
-
-    open fun tryCatchWithParameter(): Rule<Statement> = sequence(
-        string("catch"),
-        zeroOrMore(whitespace()),
-        leftParenthesis,
-        zeroOrMore(whitespace()),
-        identifierGrammar.start(),
-        zeroOrMore(whitespace()),
-        rightParenthesis,
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        push {
-            val catchBlock = pop(it) as BlockStatement
-            val catchParam = pop(it) as Identifier
-            val tryBlock = pop(it) as BlockStatement
-            TryCatch(tryBlock, catchParam, catchBlock)
-        },
-    )
-
-    open fun tryCatchWithoutParameter(): Rule<Statement> = sequence(
-        string("catch"),
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        push {
-            val catchBlock = pop(it) as BlockStatement
-            val tryBlock = pop(it) as BlockStatement
-            TryCatch(tryBlock, catchBlock)
-        },
-    )
-
-    open fun tryFinally(): Rule<Statement> = sequence(
-        string("finally"),
-        zeroOrMore(whitespace()),
-        blockStatement(),
-        push {
-            val finallyBlock = pop(it) as BlockStatement
-            val tryBlock = pop(it) as BlockStatement
-            TryCatch(tryBlock = tryBlock, finallyBlock = finallyBlock)
-        },
-    )
-    open fun lambdaExpression(): Rule<Statement> = sequence(
-        choice(
-            lambdaParenthesizedParameters(),
-            lambdaSingleIdentifierParameter(),
-        ),
-        zeroOrMore(whitespace()),
-        string("=>"),
-        zeroOrMore(whitespace()),
-        choice(
-            blockStatement(),
-            lambdaExpressionBody(),
-        ),
-        push {
-            val body = pop(it) as BlockStatement
-            val parameters = pop(it) as FunctionExpression.Parameters
-            FunctionExpression(parameters, body)
-        },
-    )
-
-    open fun lambdaSingleIdentifierParameter(): Rule<Statement> = sequence(
-        identifierGrammar.start(),
-        push {
-            val identifier = pop(it) as Identifier
-            FunctionExpression.Parameters().withParameter(identifier)
-        },
-    )
-
-    open fun lambdaExpressionBody(): Rule<Statement> = sequence(
-        expression(),
-        push {
-            val expression = pop(it) as Expression
-            BlockStatement(Return.Expression(expression))
-        },
-    )
-
-    open fun lambdaParenthesizedParameters(): Rule<Statement> = functionParameters()
 
     open fun functionDeclaration(): Rule<Statement> = sequence(
         string("function"),
         oneOrMore(whitespace()),
-        identifierGrammar.start(),
+        identifier(),
         zeroOrMore(whitespace()),
 
         functionParameters(),
@@ -649,7 +721,7 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         zeroOrMore(whitespace()),
         optional(
             sequence(
-                identifierGrammar.start(),
+                identifier(),
                 action { pop(it); true },
                 zeroOrMore(whitespace()),
             ),
@@ -675,10 +747,22 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         zeroOrMore(whitespace()),
         optional(
             sequence(
+                testNot(rightParenthesis),
                 functionParameter(),
 
                 zeroOrMore(
                     sequence(
+                        test(
+                            choice(
+                                comma,
+                                sequence(
+                                    anyOfChars(" \t\r\n\u000B\u000C/"),
+                                    oneOrMore(whitespace()),
+                                    comma,
+                                ),
+                            ),
+                        ),
+                        zeroOrMore(whitespace()),
                         comma,
                         zeroOrMore(whitespace()),
                         functionParameter(),
@@ -686,25 +770,34 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
                 ),
             )
         ),
+        zeroOrMore(whitespace()),
         rightParenthesis,
         zeroOrMore(whitespace()),
     )
 
     open fun functionParameter(): Rule<Statement> = choice(
-        functionArrayDestructureParameter(),
-        functionObjectDestructureParameter(),
+        sequence(
+            test(char('[')),
+            functionArrayDestructureParameter(),
+        ),
+        sequence(
+            test(char('{')),
+            functionObjectDestructureParameter(),
+        ),
         functionIdentifierParameter(),
     )
 
     open fun functionIdentifierParameter(): Rule<Statement> = sequence(
-        identifierGrammar.start(),
-        zeroOrMore(whitespace()),
+        identifier(),
+        zeroOrMore(sameLineWhitespace()),
         choice(
             sequence(
+                test(equalChar),
                 equalChar,
+                testNot(choice(equalChar, char('>'))),
                 zeroOrMore(whitespace()),
                 expression(),
-                zeroOrMore(whitespace()),
+                zeroOrMore(sameLineWhitespace()),
 
                 push {
                     val expression = pop(it) as Expression
@@ -758,12 +851,13 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun arrayDestructureElement(): Rule<Statement> = sequence(
-        identifierGrammar.start(),
+        identifier(),
         zeroOrMore(whitespace()),
 
         choice(
             sequence(
                 equalChar,
+                testNot(choice(equalChar, char('>'))),
                 zeroOrMore(whitespace()),
                 choice(
                     functionArrayDestructureParameter2(),
@@ -824,11 +918,12 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun objectDestructureElement(): Rule<Statement> = sequence(
-        identifierGrammar.start(),
+        identifier(),
         zeroOrMore(whitespace()),
         choice(
             sequence(
                 equalChar,
+                testNot(choice(equalChar, char('>'))),
                 zeroOrMore(whitespace()),
                 choice(
                     functionArrayDestructureParameter2(),
@@ -858,30 +953,131 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     open fun blockStatement(): Rule<Statement> = sequence(
         leftCurlyBracket,
         zeroOrMore(ignorable()),
-        push { BlockStatement() },
         topLevel(),
         rightCurlyBracket,
     )
 
     open fun expression(): Rule<Statement> = sequence(
         choice(
-            returnExpression(),
-            lambdaExpression(),
-            functionExpression(),
-            assignment(),
+            sequence(
+                test(char('r')),
+                sequence(
+                    test(string("return")),
+                    returnExpression(),
+                ),
+            ),
+            sequence(
+                test(char('f')),
+                sequence(
+                    test(string("function")),
+                    functionExpression(),
+                ),
+            ),
+            sequence(
+                test(char('(')),
+                lambdaParenthesizedExpression(),
+            ),
             logicDisjunctionExpression(),
         ),
-        optional(postfixExpression()),
-        zeroOrMore(ternaryExpression()),
+        optional(expressionPostfixOps()),
+    )
+
+    open fun expressionPostfixOps(): Rule<Statement> = sequence(
+        testNot(anyOfChars(",;)]}:") or eoi()),
+        zeroOrMore(sameLineWhitespace()),
+        choice(
+            sequence(
+                test(char('=')),
+                choice(
+                    lambdaArrowBody(),
+                    simpleAssignment(),
+                ),
+            ),
+            sequence(
+                // TODO won't this benefit from grouping?
+                choice(
+                    test(anyOfChars("+-*/%")),
+                    test(sequence(oneOrMore(whitespace()), choice(string("++"), string("--")))),
+                ),
+                choice(
+                    postfixExpression(),
+                    assignmentOperator(),
+                ),
+            ),
+            sequence(
+                test(char('?')),
+                ternaryExpression(),
+            ),
+            // TODO double ternary?
+            sequence(
+                test(sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), char('?'))),
+                oneOrMore(whitespace()),
+                char('?'),
+                zeroOrMore(whitespace()),
+                expression(),
+                zeroOrMore(whitespace()),
+                char(':'),
+                zeroOrMore(whitespace()),
+                expression(),
+                push {
+                    val expression = pop(it) as Expression
+                    val right = pop(it) as Expression
+                    val left = pop(it) as Expression
+                    TernaryExpression(left, right, expression)
+                },
+            ),
+        ),
+    )
+
+    open fun lambdaParenthesizedExpression(): Rule<Statement> = sequence(
+        test(sequence(char('('), zeroOrMore(anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$ ,=\"'[]{}\r\n\t\u000B\u000C")), char(')'), zeroOrMore(anyOfChars(" \t\r\n\u000B\u000C")), string("=>"))),
+        functionParameters(),
+        zeroOrMore(whitespace()),
+        string("=>"),
+        zeroOrMore(whitespace()),
+        choice(
+            blockStatement(),
+            lambdaExpressionBody(),
+        ),
+        push {
+            val body = pop(it) as BlockStatement
+            val parameters = pop(it) as FunctionExpression.Parameters
+            FunctionExpression(parameters, body)
+        },
+    )
+
+    open fun lambdaArrowBody(): Rule<Statement> = sequence(
+        action { ctx -> ctx.stack.isNotEmpty() && ctx.stack.peek() is Identifier },
+        test(sequence(zeroOrMore(anyOfChars(" \t\u000B\u000C")), string("=>"))),
+        zeroOrMore(whitespace()),
+        string("=>"),
+        zeroOrMore(whitespace()),
+        choice(
+            blockStatement(),
+            lambdaExpressionBody(),
+        ),
+        push {
+            val body = pop(it) as BlockStatement
+            val ident = pop(it) as Identifier
+            FunctionExpression(FunctionExpression.Parameters().withParameter(ident), body)
+        },
+    )
+
+    open fun lambdaExpressionBody(): Rule<Statement> = sequence(
+        expression(),
+        push {
+            val expr = pop(it) as Expression
+            BlockStatement(Return.Expression(expr))
+        },
     )
 
     open fun returnExpression(): Rule<Statement> = sequence(
         string("return"),
-        testNot(identifierGrammar.identifierChars()),
+        testNot(identifierChars()),
         choice(
             sequence(
                 zeroOrMore(sameLineWhitespace()),
-                testNot(choice(semiColon, lf(), cr(), rightCurlyBracket, eoi())),
+                testNot(anyOfChars(";\r\n}") or eoi()),
                 expression(),
                 push {
                     val expression = pop(it) as Expression
@@ -894,13 +1090,32 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
     open fun primaryExpression(): Rule<Statement> = sequence(
         choice(
-            enclosedExpression(),
+            sequence(
+                test(leftParenthesis),
+                enclosedExpression(),
+            ),
+            sequence(
+                test(anyOfChars("!~+-")),
+                prefixExpression(),
+            ),
             keywordPrefixExpression(),
             literal(),
-            prefixExpression(),
         ),
-        zeroOrMore(callOrIndex()),
-        optional(asChainedCall()),
+        optional(
+            choice(
+                sequence(
+                    test(anyOfChars("([. \t\u000B\u000C/")),
+                    zeroOrMore(sameLineWhitespace()),
+                    zeroOrMore(callOrIndex()),
+                    optional(asChainedCall()),
+                ),
+                sequence(
+                    // TODO maybe also above? Mayme in chained call?
+                    test(sequence(anyOfChars("\r\n"), oneOrMore(whitespace()), period)),
+                    asChainedCall(),
+                ),
+            ),
+        ),
     )
 
     open fun enclosedExpression(): Rule<Statement> = sequence(
@@ -917,125 +1132,844 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun literal() = choice(
-        literalGrammar.start(),
-        identifierGrammar.start(),
-        syntaticLiteral(),
-    )
-
-    open fun keywordPrefixExpression(): Rule<Statement> = choice(
-        keywordPrefixFactory(string("typeof ")) { expression -> PrefixExpression.TypeOf(expression) },
-        keywordPrefixFactory(string("delete ")) { expression -> PrefixExpression.Delete(expression) },
-        keywordPrefixFactory(string("new ")) { expression -> PrefixExpression.New(expression) },
-        keywordPrefixFactory(string("void ")) { expression -> PrefixExpression.Void(expression) },
-        keywordPrefixFactory(string("await ")) { expression -> PrefixExpression.Await(expression) },
-    )
-
-    open fun prefixExpression(): Rule<Statement> = choice(
-        prefixFactory(string("++")) { expression -> PrefixExpression.Increment(expression) },
-        prefixFactory(string("--")) { expression -> PrefixExpression.Decrement(expression) },
-        prefixFactory(exclamation) { expression -> PrefixExpression.Not(expression) },
-        prefixFactory(tilde) { expression -> PrefixExpression.BitwiseNot(expression) },
-        prefixFactory(plus) { expression -> PrefixExpression.Plus(expression) },
-        prefixFactory(minus) { expression -> PrefixExpression.Minus(expression) },
-    )
-
-    open fun postfixExpression(): Rule<Statement> = choice(
-        postfixFactory(string("++")) { expression -> PostfixExpression.Increment(expression) },
-        postfixFactory(string("--")) { expression -> PostfixExpression.Decrement(expression) },
-    )
-
-    open fun keywordPrefixFactory(
-        matcher: Rule<Statement>,
-        prefixExpression: (Expression) -> Expression
-    ): Rule<Statement> =
         sequence(
-            matcher,
-            zeroOrMore(whitespace()),
-            expression(),
-            push {
-                val expression = pop(it) as Expression
-                prefixExpression(expression)
-            }
-        )
-
-    open fun prefixFactory(matcher: Rule<Statement>, prefixExpression: (Expression) -> Expression): Rule<Statement> =
+            test(anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$")),
+            identifier(),
+        ),
         sequence(
-            matcher,
-            zeroOrMore(whitespace()),
-            primaryExpression(),
-            push {
-                val expression = pop(it) as Expression
-                prefixExpression(expression)
-            }
-        )
-
-    open fun postfixFactory(matcher: Rule<Statement>, prefixExpression: (Expression) -> Expression): Rule<Statement> =
+            test(anyOfChars("'\"")),
+            stringLiteral(),
+        ),
         sequence(
-            zeroOrMore(whitespace()),
-            matcher,
-            push {
-                val expression = pop(it) as Expression
-                prefixExpression(expression)
-            }
-        )
+            test(anyOfChars("0123456789.")),
+            numberLiteral(),
+        ),
+        sequence(
+            test(char('{')),
+            objectLiteral(),
+        ),
+        sequence(
+            test(char('[')),
+            array(),
+        ),
+        sequence(
+            test(char('`')),
+            templateLiteral(),
+        ),
+        sequence(
+            test(char('/')),
+            regexLiteral(),
+        ),
+        identifier(),
+    )
 
-    open fun logicComparison(): Rule<Statement> = sequence(
-        bitwiseShiftExpression(),
+    private val identifierCache = HashMap<String, Identifier>(4096)
+    private val stringCache = HashMap<String, StringLiteral>(2048)
+    private val smallIntegerCache = Array(256) { Number.SimpleNumber.IntegerNumber(BigInteger.valueOf(it.toLong())) }
+
+    open fun identifier(): Rule<Statement> = sequence(
+        sequence(
+            identifierFirstChar(),
+            zeroOrMore(identifierChars()),
+        ),
+        push {
+            val text = it.previousMatch!!.toString()
+            when (text[0]) {
+                't' if text == "true" -> AstBoolean.True
+                'f' if text == "false" -> AstBoolean.False
+                'n' if text == "null" -> Null
+                'u' if text == "undefined" -> Undefined
+                else -> identifierCache.getOrPut(text) { Identifier(text) }
+            }
+        }
+    )
+
+    open fun identifierFirstChar(): Rule<Statement> = choice(
+        anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$\u00E6\u00F8\u00E5\u00C6\u00D8\u00C5"),
+        letter(),
+    )
+
+    open fun identifierChars(): Rule<Statement> = choice(
+        oneOrMore(anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$\u00E6\u00F8\u00E5\u00C6\u00D8\u00C5")),
+        letterOrDigit(),
+    )
+
+    open fun stringLiteral(): Rule<Statement> = choice(
+        doubleQuoteString(),
+        singleQuoteString(),
+    )
+
+    open fun doubleQuoteString(): Rule<Statement> = sequence(
+        char('"'),
         zeroOrMore(
             choice(
-                comparisonFactory("===") { left, right -> LogicExpression.NonCoercingEquals(left, right) },
-                comparisonFactory("!==") { left, right -> PrefixExpression.Not(LogicExpression.NonCoercingEquals(left, right)) },
-                comparisonFactory("==") { left, right -> LogicExpression.Equals(left, right) },
-                comparisonFactory("!=") { left, right -> PrefixExpression.Not(LogicExpression.Equals(left, right)) },
-                comparisonFactory("<=") { left, right -> LogicExpression.LessThanOrEqual(left, right) },
-                comparisonFactory(">=") { left, right -> LogicExpression.GreaterThanOrEqual(left, right) },
-                comparisonFactory("<") { left, right -> LogicExpression.LessThan(left, right) },
-                comparisonFactory(">") { left, right -> LogicExpression.GreaterThan(left, right) },
+                oneOrMore(noneOfChars("\"\\")),
+                sequence(char('\\'), anyChar()),
+            ),
+        ),
+        push {
+            // TODO speed benefit seems dubious with cache?
+            val text = it.previousMatch!!.toString()
+            if (text.length <= 16) stringCache.getOrPut(text) { StringLiteral(text) } else StringLiteral(text)
+        },
+        char('"'),
+    )
+
+    open fun singleQuoteString(): Rule<Statement> = sequence(
+        char('\''),
+        zeroOrMore(
+            choice(
+                oneOrMore(noneOfChars("'\\")),
+                sequence(char('\\'), anyChar()),
+            ),
+        ),
+        push {
+            // TODO speed benefit seems dubious with cache?
+            val text = it.previousMatch!!.toString()
+            if (text.length <= 16) stringCache.getOrPut(text) { StringLiteral(text) } else StringLiteral(text)
+        },
+        char('\''),
+    )
+
+    open fun regexLiteral(): Rule<Statement> = sequence(
+        char('/'),
+        testNot(choice(char('/'), char('*'))),
+        sequence(
+            oneOrMore(regexBodyChar()),
+        ),
+        push {
+            val value = it.previousMatch!!.toString()
+            RegexLiteral(value)
+        },
+        char('/'),
+        sequence(
+            zeroOrMore(regexFlag()),
+        ),
+        push {
+            val flags = it.previousMatch!!.toString()
+            val regexLiteral = pop(it) as RegexLiteral
+            RegexLiteral(regexLiteral.value, flags)
+        },
+    )
+
+    open fun regexBodyChar(): Rule<Statement> = choice(
+        oneOrMore(noneOfChars("/[\\\r\n")),
+        sequence(
+            char('\\'),
+            anyChar(),
+        ),
+        regexCharacterClass(),
+    )
+
+    open fun regexCharacterClass(): Rule<Statement> = sequence(
+        char('['),
+        zeroOrMore(
+            choice(
+                oneOrMore(noneOfChars("]\\\\\r\n")),
+                sequence(
+                    char('\\'),
+                    anyChar(),
+                ),
+            ),
+        ),
+        char(']'),
+    )
+
+    open fun regexFlag(): Rule<Statement> = choice(
+        oneOrMore(charRange('a', 'z')),
+        oneOrMore(charRange('A', 'Z')),
+    )
+
+    open fun numberLiteral(): Rule<Statement> = choice(
+        sequence(
+            test(char('0')),
+            choice(
+                sequence(
+                    test(sequence(char('0'), anyOfChars("xX"))),
+                    hexLiteral(),
+                ),
+                sequence(
+                    test(sequence(char('0'), anyOfChars("bB"))),
+                    binaryLiteral(),
+                ),
+                sequence(
+                    test(sequence(zeroOrMore(digit()), char('.'))),
+                    decimalLiteral(),
+                ),
+                integerLiteral(),
+            ),
+        ),
+        sequence(
+            test(sequence(zeroOrMore(digit()), char('.'))),
+            decimalLiteral(),
+        ),
+        integerLiteral(),
+    )
+
+    open fun decimalLiteral(): Rule<Statement> = sequence(
+        choice(
+            // TODO is this faster than the optional version?
+            sequence(
+                oneOrMore(digit()),
+                char('.'),
+                zeroOrMore(digit()),
+            ),
+            sequence(
+                char('.'),
+                oneOrMore(digit()),
+            ),
+        ),
+        push {
+            Number.SimpleNumber.DecimalNumber(it.previousMatch.toString().toBigDecimal())
+        },
+        optional(scientificExponent()),
+    )
+
+    open fun integerLiteral(): Rule<Statement> = sequence(
+        oneOrMore(digit()),
+        push {
+            val text = it.previousMatch!!
+            if (text.length == 1) {
+                smallIntegerCache[text[0].code - '0'.code]
+            } else if (text.length <= 18) {
+                val longVal = text.toString().toLong()
+                if (longVal in 0..255) smallIntegerCache[longVal.toInt()]
+                else Number.SimpleNumber.IntegerNumber(BigInteger.valueOf(longVal))
+            } else {
+                Number.SimpleNumber.IntegerNumber(text.toString().toBigInteger())
+            }
+        },
+        optional(scientificExponent()),
+    )
+
+    open fun hexLiteral(): Rule<Statement> = sequence(
+        sequence(
+            char('0'),
+            anyOfChars("xX"),
+            oneOrMore(anyOfChars("0123456789abcdefABCDEF")),
+        ),
+        push {
+            Number.HexadecimalNumber(it.previousMatch.toString())
+        },
+    )
+
+    open fun binaryLiteral(): Rule<Statement> = sequence(
+        sequence(
+            char('0'),
+            anyOfChars("bB"),
+            oneOrMore(anyOfChars("01")),
+        ),
+        push {
+            Number.BinaryNumber(it.previousMatch.toString())
+        },
+    )
+
+    open fun signedIntegerLiteral(): Rule<Statement> = sequence(
+        sequence(
+            optional(anyOfChars("+-")),
+            oneOrMore(digit()),
+        ),
+        push {
+            val text = it.previousMatch.toString()
+            val bigInt = if (text.length <= 18) BigInteger.valueOf(text.toLong()) else text.toBigInteger()
+            Number.SimpleNumber.IntegerNumber(bigInt)
+        },
+    )
+
+    open fun scientificExponent(): Rule<Statement> = sequence(
+        anyOfChars("eE"),
+        signedIntegerLiteral(),
+        push {
+            val exponent = pop(it) as Number.SimpleNumber.IntegerNumber
+            val coefficient = pop(it) as Number.SimpleNumber
+            Number.ScientificNumber(coefficient, exponent)
+        },
+    )
+
+    open fun keywordPrefixExpression(): Rule<Statement> = sequence(
+        test(anyOfChars("tdnva")),
+        choice(
+            sequence(
+                test(char('t')),
+                sequence(
+                    test(sequence(string("typeof"), whitespace())),
+                    keywordTypeOf(),
+                ),
+            ),
+            sequence(
+                test(char('d')),
+                sequence(
+                    test(sequence(string("delete"), whitespace())),
+                    keywordDelete(),
+                ),
+            ),
+            sequence(
+                test(char('n')),
+                sequence(
+                    test(sequence(string("new"), whitespace())),
+                    keywordNew(),
+                ),
+            ),
+            sequence(
+                test(char('v')),
+                sequence(
+                    test(sequence(string("void"), whitespace())),
+                    keywordVoid(),
+                ),
+            ),
+            sequence(
+                test(char('a')),
+                sequence(
+                    test(sequence(string("await"), whitespace())),
+                    keywordAwait(),
+                ),
             ),
         ),
     )
 
-    open fun comparisonFactory(
-        pattern: String,
-        binaryExpression: (Expression, Expression) -> Statement,
-    ): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
-        string(pattern),
+    open fun keywordTypeOf(): Rule<Statement> = sequence(
+        string("typeof "),
         zeroOrMore(whitespace()),
-        bitwiseShiftExpression(),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.TypeOf(expression)
+        },
+    )
+
+    open fun keywordDelete(): Rule<Statement> = sequence(
+        string("delete "),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Delete(expression)
+        },
+    )
+
+    open fun keywordNew(): Rule<Statement> = sequence(
+        string("new "),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.New(expression)
+        },
+    )
+
+    open fun keywordVoid(): Rule<Statement> = sequence(
+        string("void "),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Void(expression)
+        },
+    )
+
+    open fun keywordAwait(): Rule<Statement> = sequence(
+        string("await "),
+        zeroOrMore(whitespace()),
+        expression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Await(expression)
+        },
+    )
+
+    open fun prefixExpression(): Rule<Statement> = choice(
+        sequence(
+            test(char('!')),
+            prefixNot(),
+        ),
+        sequence(
+            test(char('~')),
+            prefixBitwiseNot(),
+        ),
+        sequence(
+            test(char('+')),
+            choice(
+                sequence(
+                    test(string("++")),
+                    prefixIncrement(),
+                ),
+                prefixPlus(),
+            ),
+        ),
+        sequence(
+            test(char('-')),
+            choice(
+                sequence(
+                    test(string("--")),
+                    prefixDecrement(),
+                ),
+                prefixMinus(),
+            ),
+        ),
+    )
+
+    open fun prefixIncrement(): Rule<Statement> = sequence(
+        string("++"),
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Increment(expression)
+        },
+    )
+
+    open fun prefixDecrement(): Rule<Statement> = sequence(
+        string("--"),
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Decrement(expression)
+        },
+    )
+
+    open fun prefixNot(): Rule<Statement> = sequence(
+        exclamation,
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Not(expression)
+        },
+    )
+
+    open fun prefixBitwiseNot(): Rule<Statement> = sequence(
+        tilde,
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.BitwiseNot(expression)
+        },
+    )
+
+    open fun prefixPlus(): Rule<Statement> = sequence(
+        plus,
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Plus(expression)
+        },
+    )
+
+    open fun prefixMinus(): Rule<Statement> = sequence(
+        minus,
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val expression = pop(it) as Expression
+            PrefixExpression.Minus(expression)
+        },
+    )
+
+    open fun postfixExpression(): Rule<Statement> = choice(
+        postfixIncrement(),
+        postfixDecrement(),
+    )
+
+    open fun postfixIncrement(): Rule<Statement> = sequence(
+        zeroOrMore(whitespace()),
+        string("++"),
+        push {
+            val expression = pop(it) as Expression
+            PostfixExpression.Increment(expression)
+        },
+    )
+
+    open fun postfixDecrement(): Rule<Statement> = sequence(
+        zeroOrMore(whitespace()),
+        string("--"),
+        push {
+            val expression = pop(it) as Expression
+            PostfixExpression.Decrement(expression)
+        },
+    )
+
+    open fun callOrIndex(): Rule<Statement> = sequence(
+        test(anyOfChars("([")),
+        choice(
+            asFunctionCall(),
+            asArrayReference(),
+        ),
         zeroOrMore(sameLineWhitespace()),
+    )
+
+    open fun asChainedCall(): Rule<Statement> = sequence(
+        choice(
+            period,
+            sequence(
+                test(sequence(oneOrMore(whitespace()), period)),
+                oneOrMore(whitespace()),
+                period,
+            ),
+        ),
+        zeroOrMore(whitespace()),
+        choice(
+            sequence(
+                test(anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$\u00E6\u00F8\u00E5\u00C6\u00D8\u00C5")),
+                identifier(),
+            ),
+            sequence(
+                test(leftParenthesis),
+                enclosedExpression(),
+            ),
+            sequence(
+                test(anyOfChars("!~+-")),
+                prefixExpression(),
+            ),
+            keywordPrefixExpression(),
+            literal(),
+        ),
+        zeroOrMore(sameLineWhitespace()),
+        zeroOrMore(callOrIndex()),
+        optional(asChainedCall()),
         push {
             val right = pop(it) as Expression
             val left = pop(it) as Expression
-            binaryExpression(left, right)
+            ChainedCall(left, right)
+        },
+    )
+
+    open fun multiplicativeExpression(): Rule<Statement> = sequence(
+        primaryExpression(),
+        zeroOrMore(
+            choice(
+                sequence(
+                    test(char('*')),
+                    multiplication(),
+                ),
+                sequence(
+                    test(char('/')),
+                    division(),
+                ),
+                sequence(
+                    test(char('%')),
+                    modulo(),
+                ),
+            ),
+        ),
+    )
+
+    open fun multiplication(): Rule<Statement> = sequence(
+        star,
+        testNot(equalChar),
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            ArithmeticExpression.Multiplication(left, right)
+        },
+    )
+
+    open fun division(): Rule<Statement> = sequence(
+        slash,
+        testNot(choice(slash, star, equalChar)),
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            ArithmeticExpression.Division(left, right)
+        },
+    )
+
+    open fun modulo(): Rule<Statement> = sequence(
+        percent,
+        testNot(equalChar),
+        zeroOrMore(whitespace()),
+        primaryExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            ArithmeticExpression.Modulo(left, right)
+        },
+    )
+
+    open fun additativeExpression(): Rule<Statement> = sequence(
+        multiplicativeExpression(),
+        zeroOrMore(
+            choice(
+                sequence(
+                    test(char('+')),
+                    addition(),
+                ),
+                sequence(
+                    test(char('-')),
+                    subtraction(),
+                ),
+                sequence(
+                    test(sequence(oneOrMore(whitespace()), anyOfChars("+-"))),
+                    oneOrMore(whitespace()),
+                    choice(
+                        sequence(
+                            test(char('+')),
+                            addition(),
+                        ),
+                        sequence(
+                            test(char('-')),
+                            subtraction(),
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    open fun addition(): Rule<Statement> = sequence(
+        plus,
+        testNot(equalChar),
+        zeroOrMore(whitespace()),
+        multiplicativeExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            ArithmeticExpression.Addition(left, right)
+        },
+    )
+
+    open fun subtraction(): Rule<Statement> = sequence(
+        minus,
+        testNot(equalChar),
+        zeroOrMore(whitespace()),
+        multiplicativeExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            ArithmeticExpression.Subtraction(left, right)
         },
     )
 
     open fun bitwiseShiftExpression(): Rule<Statement> = sequence(
         additativeExpression(),
         zeroOrMore(
-            choice(
-                bitwiseShiftFactory(">>>") { left, right -> BitwiseExpression.UnsignedRightShift(left, right) },
-                bitwiseShiftFactory(">>") { left, right -> BitwiseExpression.RightShift(left, right) },
-                bitwiseShiftFactory("<<") { left, right -> BitwiseExpression.LeftShift(left, right) },
+            sequence(
+                test(choice(string(">>>"), string(">>"), string("<<"))),
+                choice(
+                    unsignedRightShift(),
+                    rightShift(),
+                    leftShift(),
+                ),
             ),
         ),
     )
 
-    open fun bitwiseShiftFactory(
-        operator: String,
-        binaryExpression: (Expression, Expression) -> Statement,
-    ): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
-        string(operator),
+    open fun unsignedRightShift(): Rule<Statement> = sequence(
+        string(">>>"),
         testNot(char('=')),
         zeroOrMore(whitespace()),
         additativeExpression(),
-        zeroOrMore(sameLineWhitespace()),
         push {
             val right = pop(it) as Expression
             val left = pop(it) as Expression
-            binaryExpression(left, right)
+            BitwiseExpression.UnsignedRightShift(left, right)
+        },
+    )
+
+    open fun rightShift(): Rule<Statement> = sequence(
+        string(">>"),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        additativeExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            BitwiseExpression.RightShift(left, right)
+        },
+    )
+
+    open fun leftShift(): Rule<Statement> = sequence(
+        string("<<"),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        additativeExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            BitwiseExpression.LeftShift(left, right)
+        },
+    )
+
+    open fun logicComparison(): Rule<Statement> = sequence(
+        bitwiseShiftExpression(),
+        zeroOrMore(
+            sequence(
+                test(anyOfChars("=!<>")),
+                choice(
+                    nonCoercingEqualsComparison(),
+                    nonCoercingNotEqualsComparison(),
+                    equalsComparison(),
+                    notEqualsComparison(),
+                    lessThanOrEqualComparison(),
+                    greaterThanOrEqualComparison(),
+                    lessThanComparison(),
+                    greaterThanComparison(),
+                ),
+            ),
+        ),
+    )
+
+    open fun nonCoercingEqualsComparison(): Rule<Statement> = sequence(
+        string("==="),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.NonCoercingEquals(left, right)
+        },
+    )
+
+    open fun nonCoercingNotEqualsComparison(): Rule<Statement> = sequence(
+        string("!=="),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            PrefixExpression.Not(LogicExpression.NonCoercingEquals(left, right))
+        },
+    )
+
+    open fun equalsComparison(): Rule<Statement> = sequence(
+        string("=="),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.Equals(left, right)
+        },
+    )
+
+    open fun notEqualsComparison(): Rule<Statement> = sequence(
+        string("!="),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            PrefixExpression.Not(LogicExpression.Equals(left, right))
+        },
+    )
+
+    open fun lessThanOrEqualComparison(): Rule<Statement> = sequence(
+        string("<="),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.LessThanOrEqual(left, right)
+        },
+    )
+
+    open fun greaterThanOrEqualComparison(): Rule<Statement> = sequence(
+        string(">="),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.GreaterThanOrEqual(left, right)
+        },
+    )
+
+    open fun lessThanComparison(): Rule<Statement> = sequence(
+        string("<"),
+        testNot(choice(char('='), char('<'))),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.LessThan(left, right)
+        },
+    )
+
+    open fun greaterThanComparison(): Rule<Statement> = sequence(
+        string(">"),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        bitwiseShiftExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            LogicExpression.GreaterThan(left, right)
+        },
+    )
+
+    open fun bitwiseAndExpression(): Rule<Statement> = sequence(
+        logicComparison(),
+        zeroOrMore(
+            sequence(
+                test(sequence(char('&'), testNot(char('&')))),
+                bitwiseAnd(),
+            ),
+        ),
+    )
+
+    open fun bitwiseAnd(): Rule<Statement> = sequence(
+        char('&'),
+        testNot(choice(char('&'), char('='))),
+        zeroOrMore(whitespace()),
+        logicComparison(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            BitwiseExpression.And(left, right)
+        },
+    )
+
+    open fun bitwiseXorExpression(): Rule<Statement> = sequence(
+        bitwiseAndExpression(),
+        zeroOrMore(
+            sequence(
+                test(char('^')),
+                bitwiseXor(),
+            ),
+        ),
+    )
+
+    open fun bitwiseXor(): Rule<Statement> = sequence(
+        char('^'),
+        testNot(char('=')),
+        zeroOrMore(whitespace()),
+        bitwiseAndExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            BitwiseExpression.Xor(left, right)
+        },
+    )
+
+    open fun bitwiseOrExpression(): Rule<Statement> = sequence(
+        bitwiseXorExpression(),
+        zeroOrMore(
+            sequence(
+                test(sequence(char('|'), testNot(char('|')))),
+                bitwiseOr(),
+            ),
+        ),
+    )
+
+    open fun bitwiseOr(): Rule<Statement> = sequence(
+        char('|'),
+        testNot(choice(char('|'), char('='))),
+        zeroOrMore(whitespace()),
+        bitwiseXorExpression(),
+        push {
+            val right = pop(it) as Expression
+            val left = pop(it) as Expression
+            BitwiseExpression.Or(left, right)
         },
     )
 
@@ -1043,11 +1977,16 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         bitwiseOrExpression(),
         zeroOrMore(
             sequence(
-                zeroOrMore(whitespace()),
-                string("&&"),
+                choice(
+                    string("&&"),
+                    sequence(
+                        test(sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), string("&&"))),
+                        oneOrMore(whitespace()),
+                        string("&&"),
+                    ),
+                ),
                 zeroOrMore(whitespace()),
                 bitwiseOrExpression(),
-                zeroOrMore(sameLineWhitespace()),
                 push {
                     val right = pop(it) as Expression
                     val left = pop(it) as Expression
@@ -1057,98 +1996,20 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
     )
 
-    open fun bitwiseOrExpression(): Rule<Statement> = sequence(
-        bitwiseXorExpression(),
-        zeroOrMore(
-            sequence(
-                zeroOrMore(sameLineWhitespace()),
-                char('|'),
-                testNot(choice(char('|'), char('='))),
-                zeroOrMore(whitespace()),
-                bitwiseXorExpression(),
-                zeroOrMore(sameLineWhitespace()),
-                push {
-                    val right = pop(it) as Expression
-                    val left = pop(it) as Expression
-                    BitwiseExpression.Or(left, right)
-                },
-            ),
-        ),
-    )
-
-    open fun bitwiseXorExpression(): Rule<Statement> = sequence(
-        bitwiseAndExpression(),
-        zeroOrMore(
-            sequence(
-                zeroOrMore(sameLineWhitespace()),
-                char('^'),
-                testNot(char('=')),
-                zeroOrMore(whitespace()),
-                bitwiseAndExpression(),
-                zeroOrMore(sameLineWhitespace()),
-                push {
-                    val right = pop(it) as Expression
-                    val left = pop(it) as Expression
-                    BitwiseExpression.Xor(left, right)
-                },
-            ),
-        ),
-    )
-
-    open fun bitwiseAndExpression(): Rule<Statement> = sequence(
-        logicComparison(),
-        zeroOrMore(
-            sequence(
-                zeroOrMore(sameLineWhitespace()),
-                char('&'),
-                testNot(choice(char('&'), char('='))),
-                zeroOrMore(whitespace()),
-                logicComparison(),
-                zeroOrMore(sameLineWhitespace()),
-                push {
-                    val right = pop(it) as Expression
-                    val left = pop(it) as Expression
-                    BitwiseExpression.And(left, right)
-                },
-            ),
-        ),
-    )
-
-    open fun additativeExpression(): Rule<Statement> = sequence(
-        multiplicativeExpression(),
-        zeroOrMore(
-            choice(
-                additativeFactory(plus) { left, right -> ArithmeticExpression.Addition(left, right) },
-                additativeFactory(minus) { left, right -> ArithmeticExpression.Subtraction(left, right) },
-            ),
-        ),
-    )
-
-    open fun additativeFactory(
-        matcher: Rule<Statement>,
-        binaryExpression: (Expression, Expression) -> Statement,
-    ): Rule<Statement> = sequence(
-        zeroOrMore(whitespace()),
-        matcher,
-        zeroOrMore(whitespace()),
-        multiplicativeExpression(),
-        zeroOrMore(sameLineWhitespace()),
-        push {
-            val right = pop(it) as Expression
-            val left = pop(it) as Expression
-            binaryExpression(left, right)
-        },
-    )
-
     open fun logicDisjunctionExpression(): Rule<Statement> = sequence(
         logicalConjunctionExpression(),
         zeroOrMore(
             sequence(
-                zeroOrMore(whitespace()),
-                string("||"),
+                choice(
+                    string("||"),
+                    sequence(
+                        test(sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), string("||"))),
+                        oneOrMore(whitespace()),
+                        string("||"),
+                    ),
+                ),
                 zeroOrMore(whitespace()),
                 logicalConjunctionExpression(),
-                zeroOrMore(sameLineWhitespace()),
                 push {
                     val right = pop(it) as Expression
                     val left = pop(it) as Expression
@@ -1158,60 +2019,43 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
     )
 
-    open fun multiplicativeExpression(): Rule<Statement> = sequence(
-        primaryExpression(),
-        zeroOrMore(
-            choice(
-                multiplicativeFactory(star) { left, right -> ArithmeticExpression.Multiplication(left, right) },
-                multiplicativeFactory(slash) { left, right -> ArithmeticExpression.Division(left, right) },
-                multiplicativeFactory(percent) { left, right -> ArithmeticExpression.Modulo(left, right) },
-            ),
+    open fun ternaryExpression(): Rule<Statement> = choice(
+        sequence(
+            test(char('?')),
+            char('?'),
+            zeroOrMore(whitespace()),
+            expression(),
+            zeroOrMore(whitespace()),
+            char(':'),
+            zeroOrMore(whitespace()),
+            expression(),
+            push {
+                val expression = pop(it) as Expression
+                val right = pop(it) as Expression
+                val left = pop(it) as Expression
+                TernaryExpression(left, right, expression)
+            },
         ),
-    )
-
-    open fun multiplicativeFactory(
-        matcher: Rule<Statement>,
-        binaryExpression: (Expression, Expression) -> Statement,
-    ): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
-        matcher,
-        zeroOrMore(whitespace()),
-        primaryExpression(),
-        zeroOrMore(sameLineWhitespace()),
-        push {
-            val right = pop(it) as Expression
-            val left = pop(it) as Expression
-            binaryExpression(left, right)
-        },
-    )
-
-    open fun callOrIndex(): Rule<Statement> = choice(
-        asFunctionCall(),
-        asArrayReference(),
-    )
-
-    open fun asChainedCall(): Rule<Statement> = sequence(
-        zeroOrMore(whitespace()),
-        period,
-        zeroOrMore(whitespace()),
-        choice(
-            enclosedExpression(),
-            keywordPrefixExpression(),
-            literal(),
-            prefixExpression(),
+        sequence(
+            test(sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), char('?'))),
+            oneOrMore(whitespace()),
+            char('?'),
+            zeroOrMore(whitespace()),
+            expression(),
+            zeroOrMore(whitespace()),
+            char(':'),
+            zeroOrMore(whitespace()),
+            expression(),
+            push {
+                val expression = pop(it) as Expression
+                val right = pop(it) as Expression
+                val left = pop(it) as Expression
+                TernaryExpression(left, right, expression)
+            },
         ),
-        zeroOrMore(callOrIndex()),
-        optional(asChainedCall()),
-        zeroOrMore(sameLineWhitespace()),
-        push {
-            val right = pop(it) as Expression
-            val left = pop(it) as Expression
-            ChainedCall(left, right)
-        },
     )
 
     open fun asArrayReference(): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
         leftSquareBracket,
         zeroOrMore(whitespace()),
         expression(),
@@ -1225,7 +2069,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun asFunctionCall(): Rule<Statement> = sequence(
-        zeroOrMore(sameLineWhitespace()),
         leftParenthesis,
         zeroOrMore(whitespace()),
         push {
@@ -1234,23 +2077,26 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         },
         optional(
             sequence(
+                testNot(rightParenthesis),
                 expression(),
-                zeroOrMore(sameLineWhitespace()),
-                push {
-                    val parameter = pop(it) as Expression
-                    val functionCall = pop(it) as FunctionCall
+                action {
+                    val parameter = it.stack.pop() as Expression
+                    val functionCall = it.stack.peek() as FunctionCall
                     functionCall.withParameters(parameter)
+                    true
                 },
                 zeroOrMore(
                     sequence(
-                        comma,
+                        test(choice(comma, sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), comma))),
+                        zeroOrMore(whitespace()),
+                        char(','),
                         zeroOrMore(whitespace()),
                         expression(),
-                        zeroOrMore(sameLineWhitespace()),
-                        push {
-                            val parameter = pop(it) as Expression
-                            val functionCall = pop(it) as FunctionCall
+                        action {
+                            val parameter = it.stack.pop() as Expression
+                            val functionCall = it.stack.peek() as FunctionCall
                             functionCall.withParameters(parameter)
+                            true
                         },
                     ),
                 ),
@@ -1258,12 +2104,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
         zeroOrMore(whitespace()),
         rightParenthesis,
-    )
-
-    open fun syntaticLiteral(): Rule<Statement> = choice(
-        objectLiteral(),
-        array(),
-        templateLiteral(),
     )
 
     open fun templateLiteral(): Rule<Statement> = sequence(
@@ -1311,74 +2151,100 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     open fun objectLiteral() = sequence(
         leftCurlyBracket,
         push { ObjectLiteral() },
+        zeroOrMore(whitespace()),
         optional(
             sequence(
+                testNot(rightCurlyBracket),
                 objectProperty(),
                 zeroOrMore(
                     sequence(
+                        test(choice(comma, sequence(anyOfChars(" \t\r\n\u000B\u000C/"), oneOrMore(whitespace()), comma))),
                         zeroOrMore(whitespace()),
                         comma,
+                        zeroOrMore(whitespace()),
+                        testNot(rightCurlyBracket),
                         objectProperty(),
                     ),
                 ),
-                zeroOrMore(whitespace()),
                 optional(
                     sequence(
-                        comma,
                         zeroOrMore(whitespace()),
+                        comma,
                     ),
                 ),
             )
         ),
+        zeroOrMore(whitespace()),
         rightCurlyBracket,
     )
 
     open fun objectProperty() = sequence(
-        zeroOrMore(whitespace()),
         objectPropertyKey(),
         zeroOrMore(whitespace()),
         colon,
         zeroOrMore(whitespace()),
         expression(),
-        push {
-            val expression = pop(it) as Expression
-            val key = pop(it) as Expression
-            val objectLiteral = pop(it) as ObjectLiteral
+        action {
+            val expression = it.stack.pop() as Expression
+            val key = it.stack.pop() as Expression
+            val objectLiteral = it.stack.peek() as ObjectLiteral
             objectLiteral.withProperty(key, expression)
+            true
         },
     )
 
     open fun objectPropertyKey(): Rule<Statement> = choice(
-        stringGrammar.start(),
-        numberGrammar.start(),
-        literalGrammar.nullLiteral(),
-        literalGrammar.booleanLiteral(),
-        literalGrammar.undefinedLiteral(),
-        identifierGrammar.start(),
+        sequence(
+            test(anyOfChars("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_$")),
+            identifier(),
+        ),
+        sequence(
+            test(anyOfChars("'\"")),
+            stringLiteral(),
+        ),
+        sequence(
+            test(anyOfChars("0123456789.")),
+            numberLiteral(),
+        ),
+        identifier(),
     )
 
     open fun array() = sequence(
         leftSquareBracket,
         push { ArrayLiteral() },
+        zeroOrMore(whitespace()),
         optional(
             sequence(
-                zeroOrMore(whitespace()),
+                testNot(rightSquareBracket),
                 expression(),
-                push {
-                    val expression = pop(it) as Expression
-                    val array = pop(it) as ArrayLiteral
+                action {
+                    val expression = it.stack.pop() as Expression
+                    val array = it.stack.peek() as ArrayLiteral
                     array.withExpression(expression)
+                    true
                 },
                 zeroOrMore(
                     sequence(
+                        test(
+                            choice(
+                                comma,
+                                sequence(
+                                    anyOfChars(" \t\r\n\u000B\u000C/"),
+                                    oneOrMore(whitespace()),
+                                    comma,
+                                ),
+                            ),
+                        ),
                         zeroOrMore(whitespace()),
                         comma,
                         zeroOrMore(whitespace()),
+                        testNot(rightSquareBracket),
                         expression(),
-                        push {
-                            val literal = pop(it) as Expression
-                            val array = pop(it) as ArrayLiteral
+                        action {
+                            val literal = it.stack.pop() as Expression
+                            val array = it.stack.peek() as ArrayLiteral
                             array.withExpression(literal)
+                            true
                         },
                     ),
                 ),
@@ -1396,42 +2262,54 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     )
 
     open fun declaration() = choice(
-        variable(),
-        constant(),
-        let(),
+        sequence(
+            test(string("var")),
+            variable(),
+        ),
+        sequence(
+            test(string("let")),
+            let(),
+        ),
+        sequence(
+            test(string("const")),
+            constant(),
+        ),
     )
 
     open fun variable() = sequence(
-        sequence(
-            string("var"),
-            oneOrMore(sameLineWhitespace()),
-            push { Declaration.Variable() },
-            lvalueExpressions(),
-        ),
+        string("var"),
+        oneOrMore(sameLineWhitespace()),
+        push { Declaration.Variable() },
+        lvalueExpressions(),
     )
 
     open fun constant() = sequence(
-        sequence(
-            string("const"),
-            oneOrMore(sameLineWhitespace()),
-            push { Declaration.Constant() },
-            lvalueExpressions(),
-        ),
+        string("const"),
+        oneOrMore(sameLineWhitespace()),
+        push { Declaration.Constant() },
+        lvalueExpressions(),
     )
 
     open fun let() = sequence(
-        sequence(
-            string("let"),
-            oneOrMore(sameLineWhitespace()),
-            push { Declaration.Let() },
-            lvalueExpressions(),
-        ),
+        string("let"),
+        oneOrMore(sameLineWhitespace()),
+        push { Declaration.Let() },
+        lvalueExpressions(),
     )
 
     open fun lvalueExpressions(): Rule<Statement> = sequence(
         lvalueExpression(),
         zeroOrMore(
             sequence(
+                test(
+                    choice(
+                        char(','),
+                        sequence(
+                            oneOrMore(sameLineWhitespace()),
+                            char(','),
+                        ),
+                    ),
+                ),
                 zeroOrMore(sameLineWhitespace()),
                 char(','),
                 zeroOrMore(whitespace()),
@@ -1440,24 +2318,23 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
     )
 
-    open fun lvalueExpression(): Rule<Statement> = choice(
-        sequence(
-            identifierGrammar.start(),
-            zeroOrMore(sameLineWhitespace()),
-            char('='),
-            zeroOrMore(whitespace()),
-            expression(),
-            zeroOrMore(sameLineWhitespace()),
-            push {
-                val expression = pop(it) as Expression
-                val lvalue = pop(it) as Identifier
-                val declaration = pop(it) as Declaration<*>
-                declaration.withDeclarion(lvalue, expression)
-            },
-        ),
-        sequence(
-            identifierGrammar.start(),
-            zeroOrMore(sameLineWhitespace()),
+    open fun lvalueExpression(): Rule<Statement> = sequence(
+        identifier(),
+        zeroOrMore(sameLineWhitespace()),
+        choice(
+            sequence(
+                test(char('=')),
+                char('='),
+                testNot(choice(equalChar, char('>'))),
+                zeroOrMore(whitespace()),
+                expression(),
+                push {
+                    val expression = pop(it) as Expression
+                    val lvalue = pop(it) as Identifier
+                    val declaration = pop(it) as Declaration<*>
+                    declaration.withDeclarion(lvalue, expression)
+                },
+            ),
             push {
                 val lvalue = pop(it) as Identifier
                 val declaration = pop(it) as Declaration<*>
@@ -1466,49 +2343,59 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         ),
     )
 
-    open fun ternaryExpression(): Rule<Statement> = sequence(
-        zeroOrMore(whitespace()),
-        char('?'),
-        zeroOrMore(whitespace()),
-        expression(),
-        zeroOrMore(whitespace()),
-        char(':'),
-        zeroOrMore(whitespace()),
-        expression(),
-
-        push {
-            val expression = pop(it) as Expression
-            val right = pop(it) as Expression
-            val left = pop(it) as Expression
-            TernaryExpression(left, right, expression)
-        }
-    )
-
     override fun whitespace(): Rule<Statement> = choice(
-        super.whitespace(),
-        comment(),
+        oneOrMore(anyOfChars(" \t\r\n\u000B\u000C")),
+        sequence(
+            test(char('/')),
+            comment(),
+        ),
     )
 
     open fun ignorable() = choice(
-        semiColon,
-        whitespace(),
-    )
-
-    open fun comment(): Rule<Statement> = blockComment() or lineComment()
-
-    open fun lineComment(): Rule<Statement> =
-        string("//") + zeroOrMore(noneOfChars("\n\r"))
-
-    open fun blockComment(): Rule<Statement> =
-        string("/*") + zeroOrMore(testNot(string("*/")) + anyChar()) + string("*/")
-
-    open fun sameLineWhitespace(): Rule<Statement> = choice(
-        anyOfChars(" \t\u000B\u000C"),
+        oneOrMore(anyOfChars(";\n\r \t\u000B\u000C")),
         sequence(
-            testNot(cr()),
-            testNot(lf()),
+            test(char('/')),
             comment(),
         ),
+    )
+
+    open fun comment(): Rule<Statement> = sequence(
+        char('/'),
+        choice(
+            sequence(
+                char('/'),
+                zeroOrMore(noneOfChars("\n\r")),
+            ),
+            sequence(
+                char('*'),
+                zeroOrMore(
+                    choice(
+                        oneOrMore(noneOfChars("*")),
+                        sequence(char('*'), testNot(char('/'))),
+                    ),
+                ),
+                string("*/"),
+            ),
+        ),
+    )
+
+    open fun sameLineWhitespace(): Rule<Statement> = choice(
+        oneOrMore(anyOfChars(" \t\u000B\u000C")),
+        sequence(
+            test(string("/*")),
+            blockComment(),
+        ),
+    )
+
+    open fun blockComment(): Rule<Statement> = sequence(
+        string("/*"),
+        zeroOrMore(
+            choice(
+                oneOrMore(noneOfChars("*")),
+                sequence(char('*'), testNot(char('/'))),
+            ),
+        ),
+        string("*/"),
     )
 
     val colon = char(':')
