@@ -53,8 +53,8 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         zeroOrMore(
             choice(
                 sequence(
-                    codeSeparator(),
                     zeroOrMore(ignorable()),
+                    testNot(choice(rightCurlyBracket, eoi())),
                     topLevelItem(),
                 ),
                 sequence(
@@ -80,13 +80,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
             blockStatment.withStatement(statement)
         },
-        zeroOrMore(
-            sequence(
-                zeroOrMore(sameLineWhitespace()),
-                testNot(choice(semiColon, lf(), cr(), rightCurlyBracket, eoi())),
-                topLevelItem(),
-            ),
-        ),
     )
 
     open fun simpleTopLevelItem(): Rule<Statement> = sequence(
@@ -97,6 +90,8 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
             blockStatment.withStatement(statement)
         },
+        zeroOrMore(sameLineWhitespace()),
+        test(choice(semiColon, lf(), cr(), rightCurlyBracket, eoi())),
     )
 
     open fun blockStatementItem(): Rule<Statement> = sequence(
@@ -107,13 +102,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
             blockStatment.withStatement(statement)
         },
-        zeroOrMore(
-            sequence(
-                zeroOrMore(sameLineWhitespace()),
-                testNot(choice(semiColon, lf(), cr(), rightCurlyBracket, eoi())),
-                topLevelItem(),
-            ),
-        ),
     )
 
     open fun blockEndedStatement(): Rule<Statement> = choice(
@@ -128,7 +116,6 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
 
     open fun simpleStatement(): Rule<Statement> = choice(
         declaration(),
-        assignment(),
         breakStatement(),
         continueStatement(),
         expression(),
@@ -472,8 +459,8 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
                 zeroOrMore(
                     choice(
                         sequence(
-                            codeSeparator(),
                             zeroOrMore(ignorable()),
+                            testNot(switchCaseTerminator()),
                             switchCaseItem(),
                         ),
                         sequence(
@@ -912,7 +899,8 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
             literal(),
             prefixExpression(),
         ),
-        zeroOrMore(continuation()),
+        zeroOrMore(callOrIndex()),
+        optional(asChainedCall()),
     )
 
     open fun enclosedExpression(): Rule<Statement> = sequence(
@@ -1197,18 +1185,23 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
         },
     )
 
-    open fun continuation(): Rule<Statement> = choice(
+    open fun callOrIndex(): Rule<Statement> = choice(
         asFunctionCall(),
         asArrayReference(),
-        asChainedCall(),
     )
 
     open fun asChainedCall(): Rule<Statement> = sequence(
         zeroOrMore(whitespace()),
         period,
         zeroOrMore(whitespace()),
-        literal(),
-        zeroOrMore(continuation()),
+        choice(
+            enclosedExpression(),
+            keywordPrefixExpression(),
+            literal(),
+            prefixExpression(),
+        ),
+        zeroOrMore(callOrIndex()),
+        optional(asChainedCall()),
         zeroOrMore(sameLineWhitespace()),
         push {
             val right = pop(it) as Expression
@@ -1303,14 +1296,9 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     open fun templateLiteralString(): Rule<Statement> = sequence(
         oneOrMore(
             choice(
-                char('\\') + char('`'),
-                char('\\') + char('$'),
-                char('\\') + char('\\'),
-                sequence(
-                    testNot(char('`')),
-                    testNot(string("\${")),
-                    anyChar(),
-                ),
+                sequence(char('\\'), anyChar()),
+                sequence(char('$'), testNot(char('{'))),
+                noneOfChars("`\\$"),
             ),
         ),
         push {
@@ -1514,17 +1502,13 @@ open class JavaScriptGrammar : AbstractGrammar<Statement>() {
     open fun blockComment(): Rule<Statement> =
         string("/*") + zeroOrMore(testNot(string("*/")) + anyChar()) + string("*/")
 
-    open fun sameLineWhitespace(): Rule<Statement> = sequence(
-        testNot(cr()),
-        testNot(lf()),
-        whitespace(),
-    )
-
-    open fun codeSeparator() = choice(
-        semiColon,
-        lf(),
-        cr(),
-        crlf(),
+    open fun sameLineWhitespace(): Rule<Statement> = choice(
+        anyOfChars(" \t\u000B\u000C"),
+        sequence(
+            testNot(cr()),
+            testNot(lf()),
+            comment(),
+        ),
     )
 
     val colon = char(':')

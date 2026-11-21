@@ -1,7 +1,6 @@
 package dk.rohdef.rfsimplejs.grammar.literal
 
 import com.github.mpe85.grampa.grammar.AbstractGrammar
-import com.github.mpe85.grampa.rule.Rule
 import dk.rohdef.rfsimplejs.ast2.statement.Statement
 import dk.rohdef.rfsimplejs.ast2.statement.literals.StringLiteral
 
@@ -13,27 +12,21 @@ open class StringGrammar : AbstractGrammar<Statement>() {
         singleQuoteString(),
     )
 
-    open fun doubleQuoteString() = quotedString(doubleQuote())
+    open fun doubleQuoteString() = quotedString('"')
 
-    open fun singleQuoteString() = quotedString(singleQuote())
+    open fun singleQuoteString() = quotedString('\'')
 
-    open fun quotedString(quote: Rule<Statement>) = sequence(
-        quote,
+    open fun quotedString(quote: Char) = sequence(
+        char(quote),
         zeroOrMore(
             choice(
-                char('\\') + quote,
-                sequence(
-                    testNot(quote),
-                    anyChar(),
-                ),
+                sequence(char('\\'), anyChar()),
+                noneOfChars("$quote\\"),
             ),
         ),
         push {
             StringLiteral(it.previousMatch!!.toString())
         },
-        quote,
+        char(quote),
     )
-
-    open fun doubleQuote() = char('"')
-    open fun singleQuote() = char('\'')
 }

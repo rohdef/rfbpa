@@ -9,10 +9,10 @@ open class NumberGrammar : AbstractGrammar<Statement>() {
     override fun start(): Rule<Statement> = numberLiteral()
 
     open fun numberLiteral() = choice(
+        hexLiteral(),
+        binaryLiteral(),
         scientificLiteral(),
         decimalLiteral(),
-        binaryLiteral(),
-        hexLiteral(),
         integerLiteral(),
     )
 

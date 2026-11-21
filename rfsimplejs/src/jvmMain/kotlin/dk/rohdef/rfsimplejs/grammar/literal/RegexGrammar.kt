@@ -29,16 +29,7 @@ open class RegexGrammar : AbstractGrammar<Statement>() {
             anyChar(),
         ),
         regexCharacterClass(),
-        sequence(
-            testNot(
-                choice(
-                    char('/'),
-                    char('\n'),
-                    char('\r'),
-                ),
-            ),
-            anyChar(),
-        ),
+        noneOfChars("/\r\n"),
     )
 
     open fun regexCharacterClass() = sequence(
@@ -49,16 +40,7 @@ open class RegexGrammar : AbstractGrammar<Statement>() {
                     char('\\'),
                     anyChar(),
                 ),
-                sequence(
-                    testNot(
-                        choice(
-                            char(']'),
-                            char('\n'),
-                            char('\r'),
-                        ),
-                    ),
-                    anyChar(),
-                ),
+                noneOfChars("]\r\n"),
             ),
         ),
         char(']'),
