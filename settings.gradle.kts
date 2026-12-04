@@ -7,6 +7,5 @@ include(
 
     "axpclient",
     "mithfclient",
-    "rfsimplejs",
     "rfweeks",
 )

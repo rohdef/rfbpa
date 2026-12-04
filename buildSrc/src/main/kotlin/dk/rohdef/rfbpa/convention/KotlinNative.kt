@@ -12,6 +12,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 fun Project.configureCommon() {
     nativeTarget()
 
+    repositories.mavenLocal()
+    repositories.mavenCentral()
+
     configure<KotlinMultiplatformExtension> {
         compilerOptions {
             freeCompilerArgs.add("-Xconsistent-data-class-copy-visibility")

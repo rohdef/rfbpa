@@ -8,6 +8,11 @@ plugins {
 
 description = "Integration with MitHF"
 
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
 configureCommon()
 kotest()
 kotlin {
@@ -22,8 +27,9 @@ kotlin {
 
                 implementation(libs.bundles.kotlinxSerializationJson)
 
+                implementation(libs.ksoup)
+                implementation(libs.rfjs)
 
-                implementation("com.fleeksoft.ksoup:ksoup:0.2.6")
                 implementation(libs.bundles.ktorClient)
                 implementation(libs.bundles.kotlinxSerializationJson)
             }
@@ -36,9 +42,8 @@ kotlin {
 
         val jvmMain by getting {
             dependencies {
-                implementation(project(":rfsimplejs"))
-
-                implementation(libs.jsoup)
+                implementation(libs.ksoup)
+                implementation(libs.rfjs)
                 implementation(libs.bundles.loggingJvm)
             }
         }

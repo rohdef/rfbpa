@@ -30,8 +30,8 @@ kotlin {
 
         val jvmMain by getting {
             dependencies {
-                implementation(project(":rfsimplejs"))
-                implementation(libs.jsoup)
+                implementation(libs.rfjs)
+                implementation(libs.ksoup)
 
                 implementation(libs.ktorClientCio)
                 implementation(libs.ktorClientLogging)
