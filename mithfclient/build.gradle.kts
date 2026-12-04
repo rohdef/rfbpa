@@ -17,36 +17,29 @@ configureCommon()
 kotest()
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(project(":helperplanning"))
-                implementation(project(":rfweeks"))
+        commonMain.dependencies {
+            implementation(project(":helperplanning"))
+            implementation(project(":rfweeks"))
 
-                implementation(libs.arrowKtCore)
-                implementation(libs.kotlinxDateTime)
+            implementation(libs.arrowKtCore)
+            implementation(libs.kotlinxDateTime)
 
-                implementation(libs.bundles.kotlinxSerializationJson)
+            implementation(libs.bundles.kotlinxSerializationJson)
 
-                implementation(libs.ksoup)
-                implementation(libs.rfjs)
+            implementation(libs.ksoup)
+            implementation(libs.rfjs)
 
-                implementation(libs.bundles.ktorClient)
-                implementation(libs.bundles.kotlinxSerializationJson)
-            }
+            implementation(libs.bundles.ktorClient)
+            implementation(libs.bundles.kotlinxSerializationJson)
         }
-        val commonTest by getting {
-            dependencies {
-                implementation(libs.bundles.kotest)
-            }
+        commonTest.dependencies {
+            implementation(libs.bundles.kotest)
         }
 
-        val jvmMain by getting {
-            dependencies {
-                implementation(libs.ksoup)
-                implementation(libs.rfjs)
-                implementation(libs.bundles.loggingJvm)
-            }
+        jvmMain.dependencies {
+            implementation(libs.ksoup)
+            implementation(libs.rfjs)
+            implementation(libs.bundles.loggingJvm)
         }
-        val jvmTest by getting
     }
 }
