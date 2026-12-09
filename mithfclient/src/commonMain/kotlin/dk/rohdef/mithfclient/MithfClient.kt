@@ -9,8 +9,10 @@ import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
 import dk.rohdef.mithfclient.dto.request.PlanRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
+import dk.rohdef.mithfclient.dto.response.ErrorResponse
 import dk.rohdef.mithfclient.dto.response.LoginResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
+import dk.rohdef.mithfclient.dto.response.PlanResult
 import dk.rohdef.mithfclient.dto.response.ShiftPlanTicketResponse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
@@ -92,7 +94,7 @@ class MithfClient(
         return TemponizerTicket(body.ticket)
     }
 
-    suspend fun plan(temponizerToken: String): Either<String, PlanResponse> = either {
+    suspend fun plan(temponizerToken: String): Either<ErrorResponse, PlanResponse> = either {
         val request = PlanRequest(
             temponizerToken,
             LocalDate.parse("2026-11-01"),
@@ -110,6 +112,9 @@ class MithfClient(
         )
 
         log.info { "Plan response: ${response.status}" }
-        response.body()
+        when (val body = response.body<PlanResult>()) {
+            is PlanResponse -> body
+            is ErrorResponse -> raise(body)
+        }
     }
 }

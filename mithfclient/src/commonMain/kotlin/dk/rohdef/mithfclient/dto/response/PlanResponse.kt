@@ -7,8 +7,7 @@ import kotlinx.serialization.Serializable
 data class PlanResponse(
     @SerialName("hjlist")
     val helpers: HelperDetailResponse,
-) {
-
+) : PlanResult {
     @Serializable
     data class HelperDetailResponse(
         @SerialName("grupper")
