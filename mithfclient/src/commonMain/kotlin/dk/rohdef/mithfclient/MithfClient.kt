@@ -1,18 +1,26 @@
 package dk.rohdef.mithfclient
 
-import dk.rohdef.mithfclient.authentication.Btok
+import arrow.core.Either
+import arrow.core.raise.either
 import dk.rohdef.mithfclient.authentication.Credentials
+import dk.rohdef.mithfclient.authentication.TemponizerTicket
+import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
+import dk.rohdef.mithfclient.dto.request.PlanRequest
+import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
 import dk.rohdef.mithfclient.dto.response.LoginResponse
-import dk.rohdef.temponizerclient.authentication.TemponizerCredentials
+import dk.rohdef.mithfclient.dto.response.PlanResponse
+import dk.rohdef.mithfclient.dto.response.ShiftPlanTicketResponse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
 import io.ktor.client.call.*
+import io.ktor.client.plugins.cookies.*
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
+import kotlinx.datetime.LocalDate
 
 class MithfClient(
     private val client: HttpClient,
@@ -25,7 +33,7 @@ class MithfClient(
         configuration.timeZone,
     )
 
-    suspend fun login(credentials: Credentials): Btok {
+    suspend fun login(credentials: Credentials): UserToken {
         log.info { "Performing login for: ${credentials.username}" }
 
         val login = LoginRequest(
@@ -40,29 +48,68 @@ class MithfClient(
 
         log.info { "Login: ${response.status}" }
         val body: LoginResponse = response.body()
-        log.info { "Response: $body" }
-        return Btok(body.token)
+        return UserToken(body.token)
     }
 
-    suspend fun temponizerCredentials(btok: Btok): TemponizerCredentials {
-        log.info { "Getting temporary credentials" }
+    suspend fun loginSSO(temponizerTicket: TemponizerTicket): String {
+        log.info { "Logging in with: $temponizerTicket" }
 
-        // Post?
         val loginResult = client.submitForm(
-            urls.mithfLogin,
+            urls.shiftPlan,
             parameters {
-                append("btok", btok.token)
+                append("billet", temponizerTicket.ticket)
             },
         )
 
-        val resp = loginResult.bodyAsText()
+        val headers = loginResult.headers
+        log.info { "Status: ${loginResult.status}" }
+        log.info { "Headers: $headers" }
+
+        val cs = client.cookies(urls.mithf)
+        log.info { "Logging in with cookie: $cs" }
+
+        val page = client.get(
+            urls.shiftPlan,
+        )
+
+        val resp = page.bodyAsText()
 
         return parser.parseSsoCredentials(resp)
     }
 
-    suspend fun helpers(btok: Btok): List<String> {
+    suspend fun shiftPlanTicket(userToken: UserToken): TemponizerTicket {
+        log.info { "Getting shift plan ticket" }
 
+        val ticketRequest = ShiftPlanTicketRequest(userToken.token)
 
-        TODO()
+        val response = client.post(urls.mitHfAPI) {
+            contentType(ContentType.Application.Json)
+            setBody(ticketRequest)
+        }
+
+        log.info { "Shift plan ticket: ${response.status}" }
+        val body: ShiftPlanTicketResponse = response.body()
+        return TemponizerTicket(body.ticket)
+    }
+
+    suspend fun plan(temponizerToken: String): Either<String, PlanResponse> = either {
+        val request = PlanRequest(
+            temponizerToken,
+            LocalDate.parse("2026-11-01"),
+            LocalDate.parse("2026-12-01"),
+        )
+
+        val response = client.submitForm(
+            urls.shiftApi,
+            parameters {
+                append("a", "plan")
+                append("tok", request.token)
+                append("fra", "2026-11-30")
+                append("til", "2027-01-01")
+            },
+        )
+
+        log.info { "Plan response: ${response.status}" }
+        response.body()
     }
 }

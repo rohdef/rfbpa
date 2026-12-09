@@ -1,5 +1,6 @@
 package dk.rohdef.mithfclient.dto.request
 
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -11,6 +12,7 @@ data class LoginRequest(
     @SerialName("p")
     val password: String,
 ) {
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     @SerialName("a")
     val action: String = "blogin"
 

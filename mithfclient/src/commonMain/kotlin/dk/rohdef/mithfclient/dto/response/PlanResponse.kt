@@ -1,0 +1,46 @@
+package dk.rohdef.mithfclient.dto.response
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PlanResponse(
+    @SerialName("hjlist")
+    val helpers: HelperDetailResponse,
+) {
+
+    @Serializable
+    data class HelperDetailResponse(
+        @SerialName("grupper")
+        val groups: List<HelperGroupsResponse>,
+    ) {}
+
+    @Serializable
+    data class HelperGroupsResponse(
+        @SerialName("navn")
+        val name: String,
+
+        @SerialName("hjaelpere")
+        val helpers: List<HelperResponse>,
+    ) {}
+
+    @Serializable
+    data class HelperResponse(
+        @SerialName("navn")
+        val name: String,
+
+        @SerialName("nr")
+        val helperNumber: String,
+
+        @SerialName("vid")
+        val tempId: String,
+
+        @SerialName("mobil")
+        val phoneNumber: String,
+
+        @SerialName("mail")
+        val email: String,
+
+
+    ) {}
+}

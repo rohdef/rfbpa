@@ -12,41 +12,35 @@ import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.mithfclient.MithfClient
-import dk.rohdef.mithfclient.authentication.Btok
 import dk.rohdef.mithfclient.authentication.Credentials
+import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import dk.rohdef.temponizerclient.TemponizerClient
-import dk.rohdef.temponizerclient.configuration.TemponizerConfiguration
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.network.sockets.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.cookies.*
-import io.ktor.client.plugins.logging.*
-import io.ktor.client.request.*
-import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
+import kotlinx.serialization.json.Json
 
 class MithfSalarySystem(
     mithfConfiguration: MithfConfiguration,
-    temponizerConfiguration: TemponizerConfiguration,
 ) : SalarySystemRepository {
     // TODO handle crendtials properly
     private var credentials: Credentials? = null
-    private var btok: Btok? = null
+    private var userToken: UserToken? = null
+    private var temponizerToken: String? = null
 
     private val client = HttpClient(CIO) {
         install(HttpCookies)
-        install(Logging)
 
         install(DefaultRequest) {
             // default url - add this soon
 //            url("https://ktor.io/docs/")
-
-            header(HttpHeaders.AcceptLanguage, "Gallifreyan")
         }
 
         install(UserAgent) {
@@ -71,16 +65,14 @@ class MithfSalarySystem(
         }
 
         install(ContentNegotiation) {
-            json()
+            json(Json {
+                ignoreUnknownKeys = true
+            })
         }
     }
     private val mithfClient = MithfClient(
         client,
         mithfConfiguration,
-    )
-    private val temponizerClient = TemponizerClient(
-        client,
-        temponizerConfiguration,
     )
 
     fun registerCredentials(
@@ -90,20 +82,25 @@ class MithfSalarySystem(
         this.credentials = credentials
     }
 
+    val log = KotlinLogging.logger { }
     private suspend fun ensureLoggedIn(
         subject: RfbpaPrincipal.Subject,
     ) {
-        if (btok == null) {
-            btok = mithfClient.login(credentials!!)
+        if (userToken == null) {
+            userToken = mithfClient.login(credentials!!)
         }
 
-        val temponizerCredentials = mithfClient.temponizerCredentials(btok!!)
-        temponizerClient.loginSSO(temponizerCredentials)
+        val temponizerCredentials = mithfClient.shiftPlanTicket(userToken!!)
+        val tok = mithfClient.loginSSO(temponizerCredentials)
+        // TODO this needs a lot better
+        log.info { "Logged in with token: $tok" }
+        temponizerToken = tok
     }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
         ensureLoggedIn(subject)
-        temponizerClient.helpers()
+        mithfClient.plan(temponizerToken!!)
+        TODO("Not yet implemented")
     }
 
     override suspend fun bookShift(

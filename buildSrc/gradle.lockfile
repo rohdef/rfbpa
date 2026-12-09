@@ -1,7 +1,7 @@
 # This is a Gradle generated file for dependency locking.
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
-# To regenerate this file, run: ./gradlew :dependencies --write-locks
+# To regenerate this file, run: ./gradlew :buildSrc:dependencies --write-locks
 com.adarshr.test-logger:com.adarshr.test-logger.gradle.plugin:4.0.0=compileClasspath,runtimeClasspath
 com.adarshr:gradle-test-logger-plugin:4.0.0=compileClasspath,runtimeClasspath
 com.google.code.gson:gson:2.11.0=runtimeClasspath
@@ -25,9 +25,9 @@ org.jetbrains.kotlin:kotlin-gradle-plugins-bom:2.4.10=compileClasspath,runtimeCl
 org.jetbrains.kotlin:kotlin-klib-commonizer-api:2.4.10=runtimeClasspath
 org.jetbrains.kotlin:kotlin-native-utils:2.4.10=compileClasspath,runtimeClasspath
 org.jetbrains.kotlin:kotlin-power-assert:2.4.10=runtimeClasspath
-org.jetbrains.kotlin:kotlin-reflect:2.3.21=compileClasspath
+org.jetbrains.kotlin:kotlin-reflect:2.4.21=compileClasspath
 org.jetbrains.kotlin:kotlin-serialization:2.4.10=compileClasspath,runtimeClasspath
-org.jetbrains.kotlin:kotlin-stdlib:2.3.21=compileClasspath
+org.jetbrains.kotlin:kotlin-stdlib:2.4.21=compileClasspath
 org.jetbrains.kotlin:kotlin-tooling-core:2.4.10=compileClasspath,runtimeClasspath
 org.jetbrains.kotlin:kotlin-util-io:2.4.10=compileClasspath,runtimeClasspath
 org.jetbrains.kotlin:kotlin-util-klib-metadata:2.4.10=runtimeClasspath
