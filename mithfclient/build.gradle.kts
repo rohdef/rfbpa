@@ -20,6 +20,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":helperplanning"))
             implementation(project(":rfweeks"))
+            implementation("io.github.kabirnayeem99:ktor2curl:3.0.1")
 
             implementation(libs.arrowKtCore)
             implementation(libs.kotlinxDateTime)
@@ -37,6 +38,7 @@ kotlin {
         }
 
         jvmMain.dependencies {
+            implementation("io.ktor:ktor-client-okhttp-jvm:3.5.0")
             implementation(libs.ksoup)
             implementation(libs.rfjs)
             implementation(libs.bundles.loggingJvm)

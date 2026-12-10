@@ -7,5 +7,4 @@ import kotlinx.serialization.Serializable
 data class ErrorResponse(
     @SerialName("fejl")
     val message: String,
-) : PlanResult {
-}
+) : PlanResult, CreateShiftResult
