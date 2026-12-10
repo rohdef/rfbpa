@@ -9,11 +9,13 @@ import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
 import dk.rohdef.mithfclient.dto.request.PlanRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
+import dk.rohdef.mithfclient.dto.response.CreateShiftResponse
 import dk.rohdef.mithfclient.dto.response.ErrorResponse
 import dk.rohdef.mithfclient.dto.response.LoginResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
 import dk.rohdef.mithfclient.dto.response.PlanResult
 import dk.rohdef.mithfclient.dto.response.ShiftPlanTicketResponse
+import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -117,4 +119,47 @@ class MithfClient(
             is ErrorResponse -> raise(body)
         }
     }
+
+    suspend fun createShift(temponizerToken: String, start: YearWeekDayAtTime, end: YearWeekDayAtTime): Either<Unit, CreateShiftResponse> = either {
+        // TODO use well defined formatting
+        val response = client.submitForm(
+            urls.shiftApi,
+            parameters {
+                append("a", "opret")
+                append("csrf", temponizerToken)
+                append("dato", start.date.toString())
+                append("start", start.time.toString())
+                append("slut", end.time.toString())
+                append("slutdato", end.date.toString())
+
+                // Might require call to "muligheder"
+                append("klient", "2408")
+                append("bevilling", "246")
+                append("antal", "1")
+            },
+        )
+
+        val body = response.body<CreateShiftResponse>()
+        log.info { "Create shift response: $body" }
+        body
+
+    }
+
+    suspend fun bookShift(temponizerToken: String): Either<Unit, Unit> = either {
+        val response = client.submitForm(
+            urls.shiftApi,
+            parameters {
+                append("a", "book")
+                append("eid", "book")
+                append("vid", "book")
+                append("dato", "book")
+                append("start", "book")
+                append("csrf", temponizerToken)
+            },
+        )
+
+
+    }
+
+
 }
