@@ -1,5 +1,6 @@
 package dk.rohdef.mithfclient.dto.response
 
+import dk.rohdef.mithfclient.MithfHelperId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -32,7 +33,7 @@ data class PlanResponse(
         val helperNumber: String,
 
         @SerialName("vid")
-        val tempId: String,
+        val mithfHelperId: MithfHelperId,
 
         @SerialName("mobil")
         val phoneNumber: String,

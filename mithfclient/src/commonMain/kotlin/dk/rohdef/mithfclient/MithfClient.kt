@@ -9,6 +9,8 @@ import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
 import dk.rohdef.mithfclient.dto.request.PlanRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
+import dk.rohdef.mithfclient.dto.response.BookShiftResponse
+import dk.rohdef.mithfclient.dto.response.BookShiftResult
 import dk.rohdef.mithfclient.dto.response.CreateShiftResponse
 import dk.rohdef.mithfclient.dto.response.CreateShiftResult
 import dk.rohdef.mithfclient.dto.response.ErrorResponse
@@ -144,25 +146,30 @@ class MithfClient(
             is CreateShiftResponse -> body
             is ErrorResponse -> raise(body)
         }
-        if (shiftResponse.eids.size != 1) {
-            log.warn { "Multiple eids returned: ${shiftResponse.eids}, main eid is ${shiftResponse.eid}" }
+        if (shiftResponse.mithfShiftIds.size != 1) {
+            log.warn { "Multiple Mithf shift IDs returned: ${shiftResponse.mithfShiftIds}, main ID is ${shiftResponse.mithfShiftId}" }
         }
         shiftResponse
 
     }
 
-    suspend fun bookShift(temponizerToken: String): Either<Unit, Unit> = either {
+    suspend fun bookShift(temponizerToken: String, mithfShiftId: MithfShiftId, start: YearWeekDayAtTime, mithfHelperId: MithfHelperId): Either<ErrorResponse, BookShiftResponse> = either {
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
                 append("a", "book")
-                append("eid", "book")
-                append("vid", "book")
-                append("dato", "book")
-                append("start", "book")
+                append("eid", mithfShiftId.value)
+                append("vid", mithfHelperId.value)
+                append("dato", start.date.toString())
+                append("start", start.time.toString())
                 append("csrf", temponizerToken)
             },
         )
+
+        when (val body = response.body<BookShiftResult>()) {
+            is BookShiftResponse -> body
+            is ErrorResponse -> raise(body)
+        }
 
 
     }

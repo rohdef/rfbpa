@@ -136,7 +136,7 @@ class MithfSalarySystem(
         Uuid.generateV4(),
         this.name,
         this.helperNumber,
-        this.tempId,
+        this.mithfHelperId.value,
         this.email
     )
 

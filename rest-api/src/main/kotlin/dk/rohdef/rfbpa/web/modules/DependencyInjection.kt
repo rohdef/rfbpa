@@ -12,6 +12,8 @@ import dk.rohdef.helperplanning.shifts.WeekPlanServiceImplementation
 import dk.rohdef.helperplanning.templates.TemplateApplier
 import dk.rohdef.MithfSalarySystem
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
+import dk.rohdef.mithfclient.MithfHelperReferences
+import dk.rohdef.mithfclient.MithfShiftReferences
 import dk.rohdef.rfbpa.configuration.RfBpaConfig
 import dk.rohdef.rfbpa.configuration.RuntimeMode
 import dk.rohdef.rfbpa.web.LoggingSalarySystemRepository
@@ -19,6 +21,8 @@ import dk.rohdef.rfbpa.web.Seeder
 import dk.rohdef.rfbpa.web.health.HealthService
 import dk.rohdef.rfbpa.web.health.HealthServiceImplementation
 import dk.rohdef.rfbpa.web.persistance.helpers.DatabaseHelpers
+import dk.rohdef.rfbpa.web.persistance.mithf.DatabaseMithfHelperReferences
+import dk.rohdef.rfbpa.web.persistance.mithf.DatabaseMithfShiftReferences
 import dk.rohdef.rfbpa.web.persistance.shifts.DatabaseShifts
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.*
@@ -34,7 +38,7 @@ fun KoinApplication.configuration(rfBpaConfig: RfBpaConfig): Module = module {
     single<RfBpaConfig> { rfBpaConfig }
 
     single<MithfConfiguration> {
-        rfBpaConfig.mithf.let { MithfConfiguration(it.mithfHost, it.temponizerHost) }
+        rfBpaConfig.mithf.let { MithfConfiguration(it.mithfHost) }
     }
 }
 
@@ -43,6 +47,8 @@ fun KoinApplication.repositories(rfBpaConfig: RfBpaConfig): Module = module {
     singleOf(::MemoryWeekSynchronizationRepository) bind WeekSynchronizationRepository::class
 
     singleOf(::DatabaseHelpers) bind HelpersRepository::class
+    singleOf(::DatabaseMithfHelperReferences) bind MithfHelperReferences::class
+    singleOf(::DatabaseMithfShiftReferences) bind MithfShiftReferences::class
 
     singleOf(::Seeder) bind Seeder::class
 

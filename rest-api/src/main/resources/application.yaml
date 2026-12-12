@@ -8,7 +8,6 @@ rfbpa:
 
   mithf:
     mithfHost: "$RFBPA_MITHF_HOST:https://mithf.handicapformidlingen.dk"
-    temponizerHost: "$RFBPA_TEMPONIZER_HOST:https://handicapformidlingen.temponizer.dk"
     username: $RFBPA_MITHF_USER
     password: $RFBPA_MITHF_PASSWORD
 
