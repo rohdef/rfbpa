@@ -12,8 +12,8 @@ import dk.rohdef.helperplanning.shifts.WeekPlanServiceImplementation
 import dk.rohdef.helperplanning.templates.TemplateApplier
 import dk.rohdef.MithfSalarySystem
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
-import dk.rohdef.mithfclient.MithfHelperReferences
-import dk.rohdef.mithfclient.MithfShiftReferences
+import dk.rohdef.mithfclient.helper.HelperReferences
+import dk.rohdef.mithfclient.shift.ShiftReferences
 import dk.rohdef.rfbpa.configuration.RfBpaConfig
 import dk.rohdef.rfbpa.configuration.RuntimeMode
 import dk.rohdef.rfbpa.web.LoggingSalarySystemRepository
@@ -47,8 +47,8 @@ fun KoinApplication.repositories(rfBpaConfig: RfBpaConfig): Module = module {
     singleOf(::MemoryWeekSynchronizationRepository) bind WeekSynchronizationRepository::class
 
     singleOf(::DatabaseHelpers) bind HelpersRepository::class
-    singleOf(::DatabaseMithfHelperReferences) bind MithfHelperReferences::class
-    singleOf(::DatabaseMithfShiftReferences) bind MithfShiftReferences::class
+    singleOf(::DatabaseMithfHelperReferences) bind HelperReferences::class
+    singleOf(::DatabaseMithfShiftReferences) bind ShiftReferences::class
 
     singleOf(::Seeder) bind Seeder::class
 

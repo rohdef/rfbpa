@@ -18,6 +18,8 @@ import dk.rohdef.mithfclient.dto.response.LoginResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
 import dk.rohdef.mithfclient.dto.response.PlanResult
 import dk.rohdef.mithfclient.dto.response.ShiftPlanTicketResponse
+import dk.rohdef.mithfclient.helper.MithfHelperId
+import dk.rohdef.mithfclient.shift.MithfShiftId
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
@@ -31,7 +33,7 @@ import kotlinx.datetime.LocalDate
 
 class MithfClient(
     private val client: HttpClient,
-    private val configuration: MithfConfiguration,
+    configuration: MithfConfiguration,
 ) {
     private val parser = MithfParser()
     private val log = KotlinLogging.logger { }
@@ -170,9 +172,5 @@ class MithfClient(
             is BookShiftResponse -> body
             is ErrorResponse -> raise(body)
         }
-
-
     }
-
-
 }

@@ -1,9 +1,9 @@
-package dk.rohdef.mithfclient
+package dk.rohdef.mithfclient.shift
 
 import arrow.core.Either
 import dk.rohdef.helperplanning.shifts.ShiftId
 
-interface MithfShiftReferences {
+interface ShiftReferences {
     suspend fun mithfShiftIdToShiftId(mithfShiftId: MithfShiftId): Either<ShiftIdNotFound, ShiftId>
     suspend fun shiftIdToMithfShiftId(shiftId: ShiftId): Either<MithfShiftIdNotFound, MithfShiftId>
     suspend fun saveShiftReference(mithfShiftId: MithfShiftId, shiftId: ShiftId): Either<Unit, Unit>

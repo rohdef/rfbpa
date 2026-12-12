@@ -1,6 +1,6 @@
 package dk.rohdef.mithfclient.dto.response
 
-import dk.rohdef.mithfclient.MithfShiftId
+import dk.rohdef.mithfclient.shift.MithfShiftId
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

@@ -1,6 +1,7 @@
 package dk.rohdef
 
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
@@ -13,10 +14,15 @@ import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.mithfclient.MithfClient
+import dk.rohdef.mithfclient.shift.ShiftReferences
 import dk.rohdef.mithfclient.authentication.Credentials
 import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
+import dk.rohdef.mithfclient.dto.response.CreateShiftResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
+import dk.rohdef.mithfclient.helper.HelperIdMapping
+import dk.rohdef.mithfclient.helper.HelperReferences
+import dk.rohdef.mithfclient.shift.MithfShiftId
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -30,10 +36,11 @@ import io.ktor.client.plugins.cookies.*
 import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
+import sun.jvm.hotspot.runtime.PerfMemory.start
 
 class MithfSalarySystem(
+    private val helperReferences: HelperReferences,
+    private val shiftReferences: ShiftReferences,
     mithfConfiguration: MithfConfiguration,
 ) : SalarySystemRepository {
     // TODO handle crendtials properly
@@ -91,6 +98,7 @@ class MithfSalarySystem(
             })
         }
     }
+
     private val mithfClient = MithfClient(
         client,
         mithfConfiguration,
@@ -128,17 +136,18 @@ class MithfSalarySystem(
         plan.helpers
             .groups
             .flatMap { it.helpers }
-            .map { it.toSalaryHelper() }
+            .map { it.toSalaryHelper().bind() }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
-    fun PlanResponse.HelperResponse.toSalaryHelper(): SalaryHelper = SalaryHelper(
-        Uuid.generateV4(),
-        this.name,
-        this.helperNumber,
-        this.mithfHelperId.value,
-        this.email
-    )
+    internal suspend fun PlanResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
+        val helperId = helperReferences.helperByMithfHelperId(mithfHelperId)
+            .map { it.helperId }
+            .getOrElse {
+                val mapping = HelperIdMapping(HelperId.generateId(), helperNumber, mithfHelperId)
+                helperReferences.saveHelperReference(mapping).bind()
+            }
+        SalaryHelper(helperId.value, name, helperNumber.value, mithfHelperId.value, email)
+    }
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
@@ -185,14 +194,22 @@ class MithfSalarySystem(
         log.info { "Creating shift $start to $end" }
         mithfClient.createShift(temponizerToken!!, start, end)
             .mapLeft { TODO() }
-            .map {
+            .map { response ->
                 SalaryShift(
                     SalaryBooking.NoBooking,
-                    ShiftId.generateId(),
+                    shiftIdFor(response.mithfShiftId).getOrElse { error("Failed to save shift reference") },
                     start,
                     end,
                 )
             }
             .bind()
+    }
+
+    internal suspend fun shiftIdFor(mithfShiftId: MithfShiftId): Either<Unit, ShiftId> = either {
+        shiftReferences.mithfShiftIdToShiftId(mithfShiftId).getOrElse {
+            val shiftId = ShiftId.generateId()
+            shiftReferences.saveShiftReference(mithfShiftId, shiftId).bind()
+            shiftId
+        }
     }
 }
