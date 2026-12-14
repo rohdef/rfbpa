@@ -20,7 +20,7 @@ interface SalarySystemRepository {
 
     suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId,
     ): Either<BookingError, Unit>
 

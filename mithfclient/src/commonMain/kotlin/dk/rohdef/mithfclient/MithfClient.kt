@@ -3,11 +3,11 @@ package dk.rohdef.mithfclient
 import arrow.core.Either
 import arrow.core.raise.either
 import dk.rohdef.mithfclient.authentication.Credentials
-import dk.rohdef.mithfclient.authentication.TemponizerTicket
+import dk.rohdef.mithfclient.authentication.MithfSsoTicket
+import dk.rohdef.mithfclient.authentication.ShiftPlanToken
 import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
-import dk.rohdef.mithfclient.dto.request.PlanRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
 import dk.rohdef.mithfclient.dto.response.BookShiftResponse
 import dk.rohdef.mithfclient.dto.response.BookShiftResult
@@ -29,7 +29,6 @@ import io.ktor.client.request.*
 import io.ktor.client.request.forms.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import kotlinx.datetime.LocalDate
 
 class MithfClient(
     private val client: HttpClient,
@@ -60,13 +59,13 @@ class MithfClient(
         return UserToken(body.token)
     }
 
-    suspend fun loginSSO(temponizerTicket: TemponizerTicket): String {
-        log.info { "Logging in with: $temponizerTicket" }
+    suspend fun loginSSO(mithfSsoTicket: MithfSsoTicket): ShiftPlanToken {
+        log.info { "Logging in with: $mithfSsoTicket" }
 
         val loginResult = client.submitForm(
             urls.shiftPlan,
             parameters {
-                append("billet", temponizerTicket.ticket)
+                append("billet", mithfSsoTicket.value)
             },
         )
 
@@ -84,9 +83,10 @@ class MithfClient(
         val resp = page.bodyAsText()
 
         return parser.parseSsoCredentials(resp)
+            .let { ShiftPlanToken(it) }
     }
 
-    suspend fun shiftPlanTicket(userToken: UserToken): TemponizerTicket {
+    suspend fun shiftPlanTicket(userToken: UserToken): MithfSsoTicket {
         log.info { "Getting shift plan ticket" }
 
         val ticketRequest = ShiftPlanTicketRequest(userToken.token)
@@ -98,21 +98,15 @@ class MithfClient(
 
         log.info { "Shift plan ticket: ${response.status}" }
         val body: ShiftPlanTicketResponse = response.body()
-        return TemponizerTicket(body.ticket)
+        return MithfSsoTicket(body.ticket)
     }
 
-    suspend fun plan(temponizerToken: String): Either<ErrorResponse, PlanResponse> = either {
-        val request = PlanRequest(
-            temponizerToken,
-            LocalDate.parse("2026-11-01"),
-            LocalDate.parse("2026-12-01"),
-        )
-
+    suspend fun plan(shiftPlanToken: ShiftPlanToken): Either<ErrorResponse, PlanResponse> = either {
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
                 append("a", "plan")
-                append("tok", request.token)
+                append("tok", shiftPlanToken.value)
                 append("fra", "2026-11-30")
                 append("til", "2027-01-01")
             },
@@ -125,13 +119,13 @@ class MithfClient(
         }
     }
 
-    suspend fun createShift(temponizerToken: String, start: YearWeekDayAtTime, end: YearWeekDayAtTime): Either<ErrorResponse, CreateShiftResponse> = either {
+    suspend fun createShift(shiftPlanToken: ShiftPlanToken, start: YearWeekDayAtTime, end: YearWeekDayAtTime): Either<ErrorResponse, CreateShiftResponse> = either {
         // TODO use well defined formatting
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
                 append("a", "opret")
-                append("csrf", temponizerToken)
+                append("csrf", shiftPlanToken.value)
                 append("dato", start.date.toString())
                 append("start", start.time.toString())
                 append("slut", end.time.toString())
@@ -155,7 +149,7 @@ class MithfClient(
 
     }
 
-    suspend fun bookShift(temponizerToken: String, mithfShiftId: MithfShiftId, start: YearWeekDayAtTime, mithfHelperId: MithfHelperId): Either<ErrorResponse, BookShiftResponse> = either {
+    suspend fun bookShift(shiftPlanToken: ShiftPlanToken, mithfShiftId: MithfShiftId, start: YearWeekDayAtTime, mithfHelperId: MithfHelperId): Either<ErrorResponse, BookShiftResponse> = either {
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
@@ -164,7 +158,7 @@ class MithfClient(
                 append("vid", mithfHelperId.value)
                 append("dato", start.date.toString())
                 append("start", start.time.toString())
-                append("csrf", temponizerToken)
+                append("csrf", shiftPlanToken.value)
             },
         )
 

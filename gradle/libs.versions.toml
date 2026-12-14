@@ -8,7 +8,7 @@ kotlinxDateTime = "0.8.0"
 kotlinxSerialization = "1.10.0"
 yamlkt = "0.13.0"
 
-arrowKt = "2.0.1"
+arrowKt = "2.3.0.1"
 
 log4j = "3.0.0-beta2"
 slf4j = "2.1.0-alpha1"

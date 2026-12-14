@@ -14,29 +14,25 @@ import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.mithfclient.MithfClient
-import dk.rohdef.mithfclient.shift.ShiftReferences
 import dk.rohdef.mithfclient.authentication.Credentials
+import dk.rohdef.mithfclient.authentication.ShiftPlanToken
 import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
-import dk.rohdef.mithfclient.dto.response.CreateShiftResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
 import dk.rohdef.mithfclient.helper.HelperIdMapping
 import dk.rohdef.mithfclient.helper.HelperReferences
 import dk.rohdef.mithfclient.shift.MithfShiftId
+import dk.rohdef.mithfclient.shift.ShiftReferences
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.*
-import io.ktor.client.engine.cio.*
-import io.ktor.client.network.sockets.ConnectTimeoutException
-import io.ktor.client.network.sockets.SocketTimeoutException
+import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.cookies.*
-import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
-import sun.jvm.hotspot.runtime.PerfMemory.start
 
 class MithfSalarySystem(
     private val helperReferences: HelperReferences,
@@ -46,9 +42,9 @@ class MithfSalarySystem(
     // TODO handle crendtials properly
     private var credentials: Credentials? = null
     private var userToken: UserToken? = null
-    private var temponizerToken: String? = null
+    private var shiftPlanToken: ShiftPlanToken? = null
 
-    private val client = HttpClient(CIO) {
+    private val client = HttpClient(OkHttp) {
         install(HttpCookies)
 //        install(Logging) {
 //            level = LogLevel.ALL
@@ -63,33 +59,33 @@ class MithfSalarySystem(
             agent = "RfBpa v0.0.1"
         }
 
-        install(HttpRequestRetry) {
-            retryIf(5) { request, response ->
-                request.method != HttpMethod.Post && response.status.value in 500..599
-            }
-            retryOnExceptionIf(5) { request, cause ->
-                if (request.method == HttpMethod.Post) {
-                    false
-                } else {
-                    when (cause) {
-                        is HttpRequestTimeoutException -> true
-                        is ConnectTimeoutException -> true
-                        is SocketTimeoutException -> true
-                        else -> false
-                    }
-                }
-            }
-            exponentialDelay()
-
-            modifyRequest { request ->
-                request.headers.append("x-retry-count", retryCount.toString())
-            }
-        }
-        install(HttpTimeout) {
-            requestTimeoutMillis = 2000
-            connectTimeoutMillis = 500
-            socketTimeoutMillis = 500
-        }
+//        install(HttpRequestRetry) {
+//            retryIf(5) { request, response ->
+//                request.method != HttpMethod.Post && response.status.value in 500..599
+//            }
+//            retryOnExceptionIf(5) { request, cause ->
+//                if (request.method == HttpMethod.Post) {
+//                    false
+//                } else {
+//                    when (cause) {
+//                        is HttpRequestTimeoutException -> true
+//                        is ConnectTimeoutException -> true
+//                        is SocketTimeoutException -> true
+//                        else -> false
+//                    }
+//                }
+//            }
+//            exponentialDelay()
+//
+//            modifyRequest { request ->
+//                request.headers.append("x-retry-count", retryCount.toString())
+//            }
+//        }
+//        install(HttpTimeout) {
+//            requestTimeoutMillis = 2000
+//            connectTimeoutMillis = 500
+//            socketTimeoutMillis = 500
+//        }
 
         install(ContentNegotiation) {
             json(Json {
@@ -119,17 +115,19 @@ class MithfSalarySystem(
             userToken = mithfClient.login(credentials!!)
         }
 
-        val temponizerCredentials = mithfClient.shiftPlanTicket(userToken!!)
-        val tok = mithfClient.loginSSO(temponizerCredentials)
-        // TODO this needs a lot better
-        log.info { "Logged in with token: $tok" }
-        temponizerToken = tok
+        if (shiftPlanToken == null) {
+            val temponizerCredentials = mithfClient.shiftPlanTicket(userToken!!)
+            val tok = mithfClient.loginSSO(temponizerCredentials)
+            // TODO this needs a lot better
+            log.info { "Logged in with token: $tok" }
+            shiftPlanToken = tok
+        }
     }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
         ensureLoggedIn(subject)
 
-        val plan = mithfClient.plan(temponizerToken!!)
+        val plan = mithfClient.plan(shiftPlanToken!!)
             .mapLeft { }
             .bind()
 
@@ -146,17 +144,27 @@ class MithfSalarySystem(
                 val mapping = HelperIdMapping(HelperId.generateId(), helperNumber, mithfHelperId)
                 helperReferences.saveHelperReference(mapping).bind()
             }
-        SalaryHelper(helperId.value, name, helperNumber.value, mithfHelperId.value, email)
+        SalaryHelper(helperId, name, helperNumber.value, mithfHelperId.value, email)
     }
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
-        helperId: HelperId
-    ): Either<SalarySystemRepository.BookingError, Unit> {
+        shift: SalaryShift,
+        helperId: HelperId,
+    ): Either<SalarySystemRepository.BookingError, Unit> = either {
         ensureLoggedIn(subject)
 
-        TODO("Not yet implemented")
+        val shiftReference = shiftReferences.shiftIdToMithfShiftId(shift.shiftId)
+            .mapLeft { SalarySystemRepository.BookingError.ShiftNotFound(shift.shiftId) }
+            .bind()
+
+        val helperReference = helperReferences.helperById(helperId)
+            .mapLeft { SalarySystemRepository.BookingError.HelperNotFound(helperId) }
+            .bind()
+
+        mithfClient.bookShift(shiftPlanToken!!, shiftReference, shift.start, helperReference.mithfHelperId)
+            .mapLeft { TODO("$it") }
+            .bind()
     }
 
     override suspend fun reportIllness(
@@ -192,7 +200,7 @@ class MithfSalarySystem(
         ensureLoggedIn(subject)
 
         log.info { "Creating shift $start to $end" }
-        mithfClient.createShift(temponizerToken!!, start, end)
+        mithfClient.createShift(shiftPlanToken!!, start, end)
             .mapLeft { TODO() }
             .map { response ->
                 SalaryShift(

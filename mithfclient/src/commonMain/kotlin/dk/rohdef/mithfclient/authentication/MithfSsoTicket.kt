@@ -1,7 +1,8 @@
 package dk.rohdef.mithfclient.authentication
 
-data class TemponizerTicket(
-    val ticket: String,
+@JvmInline
+value class MithfSsoTicket(
+    val value: String,
 ) {
     override fun toString(): String = "TemponizerTicket(ticket=***)"
 }

@@ -84,10 +84,6 @@ dependencies {
     testImplementation(libs.koinTest)
 }
 
-kotlin {
-    jvmToolchain(21)
-}
-
 configurations.all {
     resolutionStrategy {
         force("io.netty:netty-transport-native-epoll:4.1.119.Final")

@@ -2,10 +2,9 @@ package dk.rohdef.helperplanning.salary_helper
 
 import dk.rohdef.helperplanning.helpers.Helper
 import dk.rohdef.helperplanning.helpers.HelperId
-import kotlin.uuid.Uuid
 
 data class SalaryHelper(
-    val helperId: Uuid,
+    val helperId: HelperId,
     val name: String,
     val helperNumber: String,
     val mithfId: String,

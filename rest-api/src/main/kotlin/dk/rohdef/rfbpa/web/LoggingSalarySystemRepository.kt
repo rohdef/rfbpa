@@ -19,11 +19,11 @@ class LoggingSalarySystemRepository(
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> {
-        log.debug { "Booking shift $shiftId to helper ${helperId}" }
-        return salarySystemRepository.bookShift(subject, shiftId, helperId)
+        log.debug { "Booking shift ${shift.shiftId} to helper ${helperId}" }
+        return salarySystemRepository.bookShift(subject, shift, helperId)
     }
 
     override suspend fun unbookShift(

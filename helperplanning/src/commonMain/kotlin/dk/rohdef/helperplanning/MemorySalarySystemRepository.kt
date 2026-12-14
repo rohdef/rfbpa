@@ -35,10 +35,11 @@ class MemorySalarySystemRepository : SalarySystemRepository {
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
         val helperBooking = SalaryBooking.Helper(helperId)
+        val shiftId = shift.shiftId
 
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.BookingError.ShiftNotFound(shiftId)

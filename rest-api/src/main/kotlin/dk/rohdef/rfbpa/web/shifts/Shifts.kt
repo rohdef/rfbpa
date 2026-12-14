@@ -92,10 +92,11 @@ fun Route.shifts() {
         val shiftId = ShiftId(shiftById.parent.id)
         val helperId = call.receive<String>().let { HelperId.fromString(it) }
 
-        shiftsService.bookShift(principal, shiftId, helperId)
-            .mapLeft { it.toApiError() }
-            .bind()
-            .httpOk()
+        TODO()
+//        shiftsService.bookShift(principal, shiftId, helperId)
+//            .mapLeft { it.toApiError() }
+//            .bind()
+//            .httpOk()
     }
 
     delete<Shifts.ById> { shiftById ->

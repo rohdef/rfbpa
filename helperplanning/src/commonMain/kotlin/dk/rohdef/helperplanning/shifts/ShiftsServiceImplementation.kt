@@ -51,7 +51,7 @@ class ShiftsServiceImplementation(
             .mapLeft { TODO("Could not book $start -- $end to $booking") }
             .bind()
         if (booking is HelperBooking.Booked) {
-            salarySystem.bookShift(principal.subject, salarayShift.shiftId, booking.helper)
+            salarySystem.bookShift(principal.subject, salarayShift, booking.helper)
                 .mapLeft { TODO("Could not book helper (${booking.helper}) for shift ${salarayShift.shiftId}") }
                 .bind()
         }
@@ -71,10 +71,11 @@ class ShiftsServiceImplementation(
 
     override suspend fun bookShift(
         principal: RfbpaPrincipal,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId,
     ): Either<WeekPlanServiceError, Unit> = either {
-        salarySystem.bookShift(principal.subject, shiftId, helperId)
+        val shiftId = shift.shiftId
+        salarySystem.bookShift(principal.subject, shift, helperId)
             .mapLeft { TODO("Could not book helper (${helperId}) for shift ${shiftId}") }
             .bind()
     }
@@ -115,7 +116,7 @@ class ShiftsServiceImplementation(
         }
     }
 
-    suspend private fun createReplacementShift(
+    private suspend fun createReplacementShift(
         subject: RfbpaPrincipal.Subject,
         shift: Shift
     ): Either<WeekPlanServiceError, Shift> = either {
