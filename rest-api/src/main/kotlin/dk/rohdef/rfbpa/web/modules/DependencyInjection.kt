@@ -11,6 +11,7 @@ import dk.rohdef.helperplanning.shifts.WeekPlanService
 import dk.rohdef.helperplanning.shifts.WeekPlanServiceImplementation
 import dk.rohdef.helperplanning.templates.TemplateApplier
 import dk.rohdef.MithfSalarySystem
+import dk.rohdef.mithfclient.authentication.AuthenticationRepository
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.helper.HelperReferences
 import dk.rohdef.mithfclient.shift.ShiftReferences
@@ -49,13 +50,14 @@ fun KoinApplication.repositories(rfBpaConfig: RfBpaConfig): Module = module {
     singleOf(::DatabaseHelpers) bind HelpersRepository::class
     singleOf(::DatabaseMithfHelperReferences) bind HelperReferences::class
     singleOf(::DatabaseMithfShiftReferences) bind ShiftReferences::class
+    singleOf(AuthenticationRepository::InMemory) bind AuthenticationRepository::class
 
     singleOf(::Seeder) bind Seeder::class
 
     when (rfBpaConfig.runtimeMode) {
         RuntimeMode.DEVELOPMENT -> single<SalarySystemRepository> { LoggingSalarySystemRepository(MemorySalarySystemRepository()) }
         RuntimeMode.TEST -> single<SalarySystemRepository> { LoggingSalarySystemRepository(MemorySalarySystemRepository()) }
-        RuntimeMode.PRODUCTION -> singleOf(::MithfSalarySystem) bind SalarySystemRepository::class
+        RuntimeMode.PRODUCTION -> single<SalarySystemRepository> { MithfSalarySystem(get(), get(), get(), get()) }
     }
 }
 

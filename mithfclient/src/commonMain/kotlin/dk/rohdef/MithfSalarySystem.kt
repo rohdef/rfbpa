@@ -1,7 +1,9 @@
 package dk.rohdef
 
 import arrow.core.Either
+import arrow.core.flatMap
 import arrow.core.getOrElse
+import arrow.core.handleErrorWith
 import arrow.core.raise.either
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
@@ -14,9 +16,10 @@ import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.mithfclient.MithfClient
+import dk.rohdef.mithfclient.authentication.AuthenticationRepository
 import dk.rohdef.mithfclient.authentication.Credentials
+import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
-import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.response.PlanResponse
 import dk.rohdef.mithfclient.helper.HelperIdMapping
@@ -30,7 +33,6 @@ import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
-import io.ktor.client.plugins.cookies.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
 
@@ -38,14 +40,10 @@ class MithfSalarySystem(
     private val helperReferences: HelperReferences,
     private val shiftReferences: ShiftReferences,
     mithfConfiguration: MithfConfiguration,
+    private val authenticationRepository: AuthenticationRepository = AuthenticationRepository.InMemory(),
 ) : SalarySystemRepository {
-    // TODO handle crendtials properly
-    private var credentials: Credentials? = null
-    private var userToken: UserToken? = null
-    private var shiftPlanToken: ShiftPlanToken? = null
-
-    private val client = HttpClient(OkHttp) {
-        install(HttpCookies)
+    private val mithfClient = MithfClient(HttpClient(OkHttp) {
+        followRedirects = false
 //        install(Logging) {
 //            level = LogLevel.ALL
 //        }
@@ -93,41 +91,42 @@ class MithfSalarySystem(
                 isLenient = true
             })
         }
-    }
-
-    private val mithfClient = MithfClient(
-        client,
-        mithfConfiguration,
-    )
+    }, mithfConfiguration)
 
     fun registerCredentials(
         subject: RfbpaPrincipal.Subject,
         credentials: Credentials,
     ) {
-        this.credentials = credentials
+        authenticationRepository.setCredentials(subject, credentials)
     }
 
     val log = KotlinLogging.logger { }
     private suspend fun ensureLoggedIn(
         subject: RfbpaPrincipal.Subject,
-    ) {
-        if (userToken == null) {
-            userToken = mithfClient.login(credentials!!)
-        }
+    ): Either<Unit, Pair<MithfSession, ShiftPlanToken>> = either {
+        val credentials = authenticationRepository.getCredentials(subject).bind()
+        val (session, userToken) = authenticationRepository.getSession(subject)
+            .flatMap { s -> authenticationRepository.getUserToken(subject).map { s to it } }
+            .handleErrorWith { mithfClient.login(credentials) }
+            .bind()
+        val shiftPlanToken = authenticationRepository.getShiftPlanToken(subject)
+            .handleErrorWith {
+                val ticket = mithfClient.shiftPlanTicket(userToken, session)
+                mithfClient.loginSSO(ticket, session)
+            }
+            .bind()
 
-        if (shiftPlanToken == null) {
-            val temponizerCredentials = mithfClient.shiftPlanTicket(userToken!!)
-            val tok = mithfClient.loginSSO(temponizerCredentials)
-            // TODO this needs a lot better
-            log.info { "Logged in with token: $tok" }
-            shiftPlanToken = tok
-        }
+        authenticationRepository.setSession(subject, session)
+        authenticationRepository.setUserToken(subject, userToken)
+        authenticationRepository.setShiftPlanToken(subject, shiftPlanToken)
+
+        session to shiftPlanToken
     }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
-        ensureLoggedIn(subject)
+        val (session, shiftPlanToken) = ensureLoggedIn(subject).bind()
 
-        val plan = mithfClient.plan(shiftPlanToken!!)
+        val plan = mithfClient.plan(shiftPlanToken, session)
             .mapLeft { }
             .bind()
 
@@ -152,7 +151,9 @@ class MithfSalarySystem(
         shift: SalaryShift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
-        ensureLoggedIn(subject)
+        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+            .mapLeft { TODO("Represent missing credentials as a booking error") }
+            .bind()
 
         val shiftReference = shiftReferences.shiftIdToMithfShiftId(shift.shiftId)
             .mapLeft { SalarySystemRepository.BookingError.ShiftNotFound(shift.shiftId) }
@@ -162,7 +163,7 @@ class MithfSalarySystem(
             .mapLeft { SalarySystemRepository.BookingError.HelperNotFound(helperId) }
             .bind()
 
-        mithfClient.bookShift(shiftPlanToken!!, shiftReference, shift.start, helperReference.mithfHelperId)
+        mithfClient.bookShift(shiftPlanToken, shiftReference, shift.start, helperReference.mithfHelperId, session)
             .mapLeft { TODO("$it") }
             .bind()
     }
@@ -197,10 +198,12 @@ class MithfSalarySystem(
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime
     ): Either<ShiftsError, SalaryShift> = either {
-        ensureLoggedIn(subject)
+        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+            .mapLeft { ShiftsError.NotAuthorized }
+            .bind()
 
         log.info { "Creating shift $start to $end" }
-        mithfClient.createShift(shiftPlanToken!!, start, end)
+        mithfClient.createShift(shiftPlanToken, start, end, session)
             .mapLeft { TODO() }
             .map { response ->
                 SalaryShift(
