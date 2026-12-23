@@ -18,7 +18,7 @@ import dk.rohdef.rfweeks.YearWeekInterval
 import kotlin.uuid.Uuid
 
 class WeekPlanServiceImplementation(
-    private val salarySystem: SalarySystemRepository,
+    private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,

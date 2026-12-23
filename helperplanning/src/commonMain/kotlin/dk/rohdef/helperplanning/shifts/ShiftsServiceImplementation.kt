@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
 import arrow.core.Either
@@ -16,11 +14,10 @@ import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.helpers.HelpersRepository
 import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class ShiftsServiceImplementation(
-    private val salarySystem: SalarySystemRepository,
+    private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,

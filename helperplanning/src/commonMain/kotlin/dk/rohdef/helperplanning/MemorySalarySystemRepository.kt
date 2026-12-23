@@ -16,9 +16,16 @@ import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import kotlinx.datetime.DayOfWeek
 
-class MemorySalarySystemRepository : SalarySystemRepository {
+class MemorySalarySystemRepository : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> {
     fun reset() {
         _shifts.clear()
+    }
+
+    override fun registerCredentials(
+        subject: RfbpaPrincipal.Subject,
+        credentials: MemorySalarySystemCredentials,
+    ) {
+        // NO-op for in memory, there is no system to authenticate with
     }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> {
@@ -106,4 +113,6 @@ class MemorySalarySystemRepository : SalarySystemRepository {
                 _shifts.letValue(subject) { it + (shift.shiftId to shift)}
             }
     }
+
+    object MemorySalarySystemCredentials : SalarySystemRepository.Credentials<MemorySalarySystemRepository>
 }

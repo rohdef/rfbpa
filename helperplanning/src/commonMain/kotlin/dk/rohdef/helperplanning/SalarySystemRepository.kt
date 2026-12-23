@@ -13,10 +13,14 @@ import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
 
-interface SalarySystemRepository {
+interface SalarySystemRepository
+<
+        Self : SalarySystemRepository<Self, CredentialsImplementation>,
+        CredentialsImplementation : SalarySystemRepository.Credentials<Self>,
+> {
     suspend fun helpers(
         subject: RfbpaPrincipal.Subject,
-    ) : Either<Unit, List<SalaryHelper>>
+    ): Either<Unit, List<SalaryHelper>>
 
     suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
@@ -28,7 +32,7 @@ interface SalarySystemRepository {
         subject: RfbpaPrincipal.Subject,
         shift: Shift,
         replacementShiftId: ShiftId,
-    ) : Either<RegisterIllnessError, Unit>
+    ): Either<RegisterIllnessError, Unit>
 
     suspend fun unbookShift(subject: RfbpaPrincipal.Subject, shiftId: ShiftId): Either<BookingError, Unit>
 
@@ -58,4 +62,11 @@ interface SalarySystemRepository {
     sealed interface RegisterIllnessError {
         data class ShiftNotFound(val shiftId: ShiftId) : RegisterIllnessError
     }
+
+    fun registerCredentials(
+        subject: RfbpaPrincipal.Subject,
+        credentials: CredentialsImplementation,
+    )
+
+    interface Credentials<SalarySystem>
 }

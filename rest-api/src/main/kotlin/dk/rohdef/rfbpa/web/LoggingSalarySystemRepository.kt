@@ -12,9 +12,9 @@ import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
 
-class LoggingSalarySystemRepository(
-    private val salarySystemRepository: SalarySystemRepository,
-) : SalarySystemRepository by salarySystemRepository {
+class LoggingSalarySystemRepository<Wrapped: SalarySystemRepository<Wrapped, Cred>, Cred: SalarySystemRepository.Credentials<Wrapped>>(
+    private val salarySystemRepository: SalarySystemRepository<Wrapped, Cred>,
+) : SalarySystemRepository<Wrapped, Cred> by salarySystemRepository {
     private val log = KotlinLogging.logger {}
 
     override suspend fun bookShift(

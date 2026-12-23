@@ -40,8 +40,8 @@ class MithfSalarySystem(
     private val helperReferences: HelperReferences,
     private val shiftReferences: ShiftReferences,
     mithfConfiguration: MithfConfiguration,
-    private val authenticationRepository: AuthenticationRepository = AuthenticationRepository.InMemory(),
-) : SalarySystemRepository {
+    private val authenticationRepository: AuthenticationRepository<Credentials> = AuthenticationRepository.InMemory(),
+) : SalarySystemRepository<MithfSalarySystem, Credentials> {
     private val mithfClient = MithfClient(HttpClient(OkHttp) {
         followRedirects = false
 //        install(Logging) {
@@ -93,7 +93,7 @@ class MithfSalarySystem(
         }
     }, mithfConfiguration)
 
-    fun registerCredentials(
+    override fun registerCredentials(
         subject: RfbpaPrincipal.Subject,
         credentials: Credentials,
     ) {
