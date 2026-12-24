@@ -2,7 +2,11 @@ package dk.rohdef.mithfclient
 
 import arrow.core.Either
 import arrow.core.raise.either
-import dk.rohdef.mithfclient.authentication.*
+import dk.rohdef.mithfclient.authentication.Credentials
+import dk.rohdef.mithfclient.authentication.MithfSession
+import dk.rohdef.mithfclient.authentication.MithfShiftPlanTicket
+import dk.rohdef.mithfclient.authentication.ShiftPlanToken
+import dk.rohdef.mithfclient.authentication.UserToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
@@ -28,8 +32,9 @@ class MithfClient(
         configuration.mithf,
         configuration.timeZone,
     )
+    private val sessionName = "drift_bsess"
 
-    suspend fun login(credentials: Credentials): Either<Unit, Pair<MithfSession, UserToken>> = either {
+    suspend fun login(credentials: Credentials): Either<Unit, UserToken> = either {
         log.info { "Performing login for: ${credentials.username}" }
 
         val login = LoginRequest(
@@ -43,41 +48,57 @@ class MithfClient(
         }
 
         log.info { "Login: ${response.status}" }
-        val session = response.headers.getAll(HttpHeaders.SetCookie)
-            ?.map { parseServerSetCookieHeader(it) }
-            ?.firstOrNull { it.name == "vp-sess" }
-            ?.let { MithfSession(it.value) }
-            ?: error("Missing vp-sess cookie in login response")
         val body: LoginResponse = response.body()
-        session to UserToken(body.token)
+        UserToken(body.token)
     }
 
-    suspend fun loginSSO(mithfShiftPlanTicket: MithfShiftPlanTicket, session: MithfSession): Either<Unit, ShiftPlanToken> = either {
+    suspend fun activateSession(mithfShiftPlanTicket: MithfShiftPlanTicket): Either<Unit, MithfSession> = either {
         log.info { "Logging in with: $mithfShiftPlanTicket" }
 
-        val loginResult = client.submitForm(
+        val response = client.submitForm(
             urls.shiftPlan,
             parameters {
+                append("indlejret", "1")
+                append("tema", "lys")
                 append("billet", mithfShiftPlanTicket.value)
             },
-        ) { header(HttpHeaders.Cookie, "vp-sess=${session.value}") }
+        ) {
+            header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
+            header(HttpHeaders.AcceptLanguage, "en-GB,en-US;q=0.9,en;q=0.8")
+        }
 
-        log.info { "Status: ${loginResult.status}" }
-        val page = client.get(urls.shiftPlan) { header(HttpHeaders.Cookie, "vp-sess=${session.value}") }
-
-        val response = page.bodyAsText()
-        val ssoCredentials = parser.parseSsoCredentials(response)
-
-        ShiftPlanToken(ssoCredentials)
+        log.info { "Login: ${response.status}" }
+        val session = response.headers.getAll(HttpHeaders.SetCookie)
+            ?.map { parseServerSetCookieHeader(it) }
+            ?.firstOrNull { it.name == sessionName }
+            ?.let { MithfSession(it.value) }
+            ?: error("Missing $sessionName cookie in login response")
+        session
     }
 
-    suspend fun shiftPlanTicket(userToken: UserToken, session: MithfSession): MithfShiftPlanTicket {
+    suspend fun shiftPlanToken(session: MithfSession): Either<Unit, ShiftPlanToken> = either {
+        log.info { "Logging in with: $session" }
+
+        val loginResult = client.get(
+            urls.shiftPlan,
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
+
+        log.info { "Status: ${loginResult.status}" }
+        val page = client.get(urls.shiftPlan)
+
+        val response = page.bodyAsText()
+        val shiftPlanToken = parser.parseShiftplanToken(response)
+            .bind()
+
+        ShiftPlanToken(shiftPlanToken)
+    }
+
+    suspend fun shiftPlanTicket(userToken: UserToken): MithfShiftPlanTicket {
         log.info { "Getting shift plan ticket" }
 
         val ticketRequest = ShiftPlanTicketRequest(userToken.token)
 
         val response = client.post(urls.mitHfAPI) {
-            header(HttpHeaders.Cookie, "vp-sess=${session.value}")
             contentType(ContentType.Application.Json)
             setBody(ticketRequest)
         }
@@ -96,7 +117,7 @@ class MithfClient(
                 append("fra", "2026-11-30")
                 append("til", "2027-01-01")
             },
-        ) { header(HttpHeaders.Cookie, "vp-sess=${session.value}") }
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
         log.info { "Plan response: ${response.status}" }
         when (val body = response.body<PlanResult>()) {
@@ -122,7 +143,7 @@ class MithfClient(
                 append("bevilling", "246")
                 append("antal", "1")
             },
-        ) { header(HttpHeaders.Cookie, "vp-sess=${session.value}") }
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
         val shiftResponse = when (val body = response.body<CreateShiftResult>()) {
             is CreateShiftResponse -> body
@@ -146,7 +167,7 @@ class MithfClient(
                 append("start", start.time.toString())
                 append("csrf", shiftPlanToken.value)
             },
-        ) { header(HttpHeaders.Cookie, "vp-sess=${session.value}") }
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
         when (val body = response.body<BookShiftResult>()) {
             is BookShiftResponse -> body

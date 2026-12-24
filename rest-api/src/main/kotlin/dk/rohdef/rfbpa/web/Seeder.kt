@@ -51,10 +51,7 @@ class Seeder(
 
     suspend fun seedHelpers(): Either<SeedError, List<Helper>> = either {
         log.info { "Seeding helpers" }
-        // TODO: 01/08/2024 rohdef - find better way to inject test data
-        val salaryHelpers = mithf.helpers(
-            subject,
-        )
+        val salaryHelpers = mithf.helpers(subject)
             .mapLeft { TODO() }
             .bind()
 

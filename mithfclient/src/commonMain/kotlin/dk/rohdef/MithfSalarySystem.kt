@@ -1,7 +1,6 @@
 package dk.rohdef
 
 import arrow.core.Either
-import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.handleErrorWith
 import arrow.core.raise.either
@@ -33,6 +32,8 @@ import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.request.*
+import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
 
@@ -51,10 +52,24 @@ class MithfSalarySystem(
 //            logger = CurlLogger.console()
 //        }
 
-        install(DefaultRequest) {}
+        install(DefaultRequest) {
+            header("dnt", "1")
+            header(HttpHeaders.Pragma, "no-cache")
+            header("priority", "u=0, i")
+            header("upgrade-insecure-requests", "1")
+            header(HttpHeaders.Origin, "https://mithf.handicapformidlingen.dk")
+            header(HttpHeaders.Referrer, "https://mithf.handicapformidlingen.dk")
+
+            header("sec-ch-ua", "Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159")
+            header("sec-ch-ua-mobile", "?0")
+            header("sec-ch-ua-platform", "Linux")
+            header("sec-fetch-dest", "iframe")
+            header("sec-fetch-mode", "navigate")
+            header("sec-fetch-site", "same-origin")
+        }
 
         install(UserAgent) {
-            agent = "RfBpa v0.0.1"
+            agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
         }
 
 //        install(HttpRequestRetry) {
@@ -104,19 +119,25 @@ class MithfSalarySystem(
     private suspend fun ensureLoggedIn(
         subject: RfbpaPrincipal.Subject,
     ): Either<Unit, Pair<MithfSession, ShiftPlanToken>> = either {
-        val credentials = authenticationRepository.getCredentials(subject).bind()
-        val (session, userToken) = authenticationRepository.getSession(subject)
-            .flatMap { s -> authenticationRepository.getUserToken(subject).map { s to it } }
-            .handleErrorWith { mithfClient.login(credentials) }
-            .bind()
-        val shiftPlanToken = authenticationRepository.getShiftPlanToken(subject)
+        val userToken = authenticationRepository.getUserToken(subject)
             .handleErrorWith {
-                val ticket = mithfClient.shiftPlanTicket(userToken, session)
-                mithfClient.loginSSO(ticket, session)
+                val credentials = authenticationRepository.getCredentials(subject).bind()
+                mithfClient.login(credentials)
+            }
+            .bind()
+        val session = authenticationRepository.getSession(subject)
+            .handleErrorWith {
+                val ticket = mithfClient.shiftPlanTicket(userToken)
+                mithfClient.activateSession(ticket)
             }
             .bind()
 
-        authenticationRepository.setSession(subject, session)
+        val shiftPlanToken = authenticationRepository.getShiftPlanToken(subject)
+            .handleErrorWith {
+                mithfClient.shiftPlanToken(session)
+            }
+            .bind()
+
         authenticationRepository.setUserToken(subject, userToken)
         authenticationRepository.setShiftPlanToken(subject, shiftPlanToken)
 
@@ -124,6 +145,7 @@ class MithfSalarySystem(
     }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
+        log.info { "Fetching salary helpers" }
         val (session, shiftPlanToken) = ensureLoggedIn(subject).bind()
 
         val plan = mithfClient.plan(shiftPlanToken, session)
@@ -135,6 +157,8 @@ class MithfSalarySystem(
             .flatMap { it.helpers }
             .map { it.toSalaryHelper().bind() }
     }
+
+
 
     internal suspend fun PlanResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
         val helperId = helperReferences.helperByMithfHelperId(mithfHelperId)

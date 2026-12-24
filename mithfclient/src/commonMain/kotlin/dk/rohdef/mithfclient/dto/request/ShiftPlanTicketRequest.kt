@@ -11,7 +11,7 @@ data class ShiftPlanTicketRequest(
 ) {
     @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     @SerialName("a")
-    val action: String = "vp_billet"
+    val action: String = "borger_billet"
 
     override fun toString() = "ShiftPlanTicketRequest(action=$action, token=***)"
 }
