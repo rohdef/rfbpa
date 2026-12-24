@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
 import arrow.core.Either
@@ -8,20 +6,21 @@ import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import arrow.core.right
-import dk.rohdef.helperplanning.*
+import dk.rohdef.helperplanning.RfbpaPrincipal
+import dk.rohdef.helperplanning.SalarySystemRepository
+import dk.rohdef.helperplanning.ShiftRepository
+import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.helpers.HelpersRepository
 import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class ShiftsServiceImplementation(
-    private val salarySystem: SalarySystemRepository,
+    private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,
-    private val time: RfbpaTime<*>,
 ) : ShiftsService {
     override suspend fun shiftById(
         principal: RfbpaPrincipal,
@@ -49,7 +48,7 @@ class ShiftsServiceImplementation(
             .mapLeft { TODO("Could not book $start -- $end to $booking") }
             .bind()
         if (booking is HelperBooking.Booked) {
-            salarySystem.bookShift(principal.subject, salarayShift.shiftId, booking.helper)
+            salarySystem.bookShift(principal.subject, salarayShift, booking.helper)
                 .mapLeft { TODO("Could not book helper (${booking.helper}) for shift ${salarayShift.shiftId}") }
                 .bind()
         }
@@ -64,6 +63,17 @@ class ShiftsServiceImplementation(
 
         shiftRepository.createOrUpdate(principal.subject, shift)
             .mapLeft { TODO() }
+            .bind()
+    }
+
+    override suspend fun bookShift(
+        principal: RfbpaPrincipal,
+        shift: SalaryShift,
+        helperId: HelperId,
+    ): Either<WeekPlanServiceError, Unit> = either {
+        val shiftId = shift.shiftId
+        salarySystem.bookShift(principal.subject, shift, helperId)
+            .mapLeft { TODO("Could not book helper (${helperId}) for shift ${shiftId}") }
             .bind()
     }
 
@@ -103,7 +113,7 @@ class ShiftsServiceImplementation(
         }
     }
 
-    suspend private fun createReplacementShift(
+    private suspend fun createReplacementShift(
         subject: RfbpaPrincipal.Subject,
         shift: Shift
     ): Either<WeekPlanServiceError, Shift> = either {

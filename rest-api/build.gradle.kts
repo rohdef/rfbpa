@@ -36,7 +36,7 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":axpclient"))
+    implementation(project(":mithfclient"))
     implementation(project(":helperplanning"))
     implementation(project(":rfweeks"))
 
@@ -82,10 +82,6 @@ dependencies {
     testImplementation(libs.kotestKoin)
     testImplementation("io.ktor:ktor-server-test-host")
     testImplementation(libs.koinTest)
-}
-
-kotlin {
-    jvmToolchain(21)
 }
 
 configurations.all {

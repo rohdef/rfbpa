@@ -1,5 +1,5 @@
 [versions]
-kotlinVersion = "2.3.21"
+kotlinVersion = "2.4.10"
 
 benManesVersions = "0.54.0"
 
@@ -8,7 +8,7 @@ kotlinxDateTime = "0.8.0"
 kotlinxSerialization = "1.10.0"
 yamlkt = "0.13.0"
 
-arrowKt = "2.0.1"
+arrowKt = "2.3.0.1"
 
 log4j = "3.0.0-beta2"
 slf4j = "2.1.0-alpha1"
@@ -20,9 +20,10 @@ h2 = "2.4.240"
 
 koin = "4.2.1"
 
-jsoup = "1.22.2"
+ksoup = "0.2.6"
+rfjs = "1.0.0-SNAPSHOT"
 
-kotest = "6.1.11"
+kotest = "6.3.0"
 testLogger = "4.0.0"
 
 [libraries]
@@ -56,8 +57,8 @@ koinKtor = { group = "io.insert-koin", name = "koin-ktor", version.ref = "koin" 
 koinLogger = { group = "io.insert-koin", name = "koin-logger-slf4j", version.ref = "koin" }
 koinTest = { group = "io.insert-koin", name = "koin-test", version.ref = "koin" }
 
-
-jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
+ksoup = { group = "com.fleeksoft.ksoup", name = "ksoup", version.ref = "ksoup" }
+rfjs = { group = "dk.rohdef.rfjs", name = "rfjs", version.ref = "rfjs" }
 
 # Persistence
 exposedCore = { group = "org.jetbrains.exposed", name = "exposed-core", version.ref = "exposed" }
@@ -70,6 +71,8 @@ h2 = { group = "com.h2database", name = "h2", version.ref = "h2" }
 ktorClientCore = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 ktorClientCio = { group = "io.ktor", name = "ktor-client-cio", version.ref = "ktor" }
 ktorClientLogging = { group = "io.ktor", name = "ktor-client-logging", version.ref = "ktor" }
+ktorClientContentNegotiation = { group = "io.ktor", name = "ktor-client-content-negotiation", version.ref = "ktor" }
+ktorClientSerializationJson = { group = "io.ktor", name = "ktor-serialization-kotlinx-json", version.ref = "ktor" }
 
 # Test
 kotestAssertions = { group = "io.kotest", name = "kotest-assertions-core", version.ref = "kotest"}
@@ -79,7 +82,6 @@ kotestJunit5Runner = { group = "io.kotest", name = "kotest-runner-junit5", versi
 kotestKoin = { group = "io.kotest", name = "kotest-extensions-koin", version.ref = "kotest"}
 gradleKotest = { group = "io.kotest", name = "io.kotest.gradle.plugin", version.ref = "kotest" }
 gradleTestLogging = { group = "com.adarshr.test-logger", name = "com.adarshr.test-logger.gradle.plugin", version.ref = "testLogger" }
-
 
 [bundles]
 loggingJvm = ["log4jApi", "log4jCore", "log4jSlf4jImpl", "slf4jApi", "kotlinLogging"]
@@ -93,7 +95,7 @@ kotestJunit = [ "kotestJunit5Runner" ]
 
 persistence = [ "exposedCore", "exposedDao", "exposedJdbc", "exposedJavaTime", "h2" ]
 
-ktorClient = [ "ktorClientCore", "ktorClientCio", "ktorClientLogging" ]
+ktorClient = [ "ktorClientCore", "ktorClientCio", "ktorClientLogging", "ktorClientContentNegotiation", "ktorClientSerializationJson" ]
 ktorServer = [ "ktorClientCore", "ktorClientCio", "ktorClientLogging" ]
 
 [plugins]

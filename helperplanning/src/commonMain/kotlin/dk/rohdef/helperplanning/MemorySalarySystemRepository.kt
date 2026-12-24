@@ -4,6 +4,7 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import dk.rohdef.helperplanning.helpers.HelperId
+import dk.rohdef.helperplanning.salary_helper.SalaryHelper
 import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
 import dk.rohdef.helperplanning.salary_shifts.SalaryRegistration
 import dk.rohdef.helperplanning.salary_shifts.SalaryShift
@@ -15,9 +16,20 @@ import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import kotlinx.datetime.DayOfWeek
 
-class MemorySalarySystemRepository : SalarySystemRepository {
+class MemorySalarySystemRepository : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> {
     fun reset() {
         _shifts.clear()
+    }
+
+    override fun registerCredentials(
+        subject: RfbpaPrincipal.Subject,
+        credentials: MemorySalarySystemCredentials,
+    ) {
+        // NO-op for in memory, there is no system to authenticate with
+    }
+
+    override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> {
+        TODO("Not yet implemented")
     }
 
     // TODO: 21/09/2024 rohdef - find isolation level - internal doesn't work
@@ -30,10 +42,11 @@ class MemorySalarySystemRepository : SalarySystemRepository {
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
         val helperBooking = SalaryBooking.Helper(helperId)
+        val shiftId = shift.shiftId
 
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.BookingError.ShiftNotFound(shiftId)
@@ -100,4 +113,6 @@ class MemorySalarySystemRepository : SalarySystemRepository {
                 _shifts.letValue(subject) { it + (shift.shiftId to shift)}
             }
     }
+
+    object MemorySalarySystemCredentials : SalarySystemRepository.Credentials<MemorySalarySystemRepository>
 }

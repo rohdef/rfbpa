@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
 import arrow.core.*
@@ -17,11 +15,10 @@ import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class WeekPlanServiceImplementation(
-    private val salarySystem: SalarySystemRepository,
+    private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,
@@ -158,14 +155,16 @@ class WeekPlanServiceImplementation(
 
     override suspend fun bookHelper(
         principal: RfbpaPrincipal,
-        shiftId: ShiftId,
+        shift: SalaryShift,
         helperId: HelperId
     ): Either<WeekPlanServiceError, Unit> = either {
         // TODO: 27/10/2024 rohdef - ... dealing with synchronization
         // TODO: 27/10/2024 rohdef - deal with principal
         // TODO: 27/10/2024 rohdef - deal with errors
 
-        salarySystem.bookShift(principal.subject, shiftId, helperId)
+        val shiftId = shift.shiftId
+
+        salarySystem.bookShift(principal.subject, shift, helperId)
             .mapLeft { TODO() }.bind()
         shiftRepository.changeBooking(principal.subject, shiftId, HelperBooking.Booked(helperId))
             .mapLeft { TODO() }.bind()

@@ -12,15 +12,11 @@ configureCommon()
 kotest()
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(libs.kotlinxSerializationCore)
-            }
+        commonMain.dependencies {
+            implementation(libs.kotlinxSerializationCore)
         }
-        val commonTest by getting {
-            dependencies {
-                implementation(libs.kotlinxSerializationJson)
-            }
+        commonTest.dependencies {
+            implementation(libs.kotlinxSerializationJson)
         }
     }
 }
