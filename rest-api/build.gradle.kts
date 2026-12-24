@@ -39,6 +39,7 @@ dependencies {
     implementation(project(":mithfclient"))
     implementation(project(":helperplanning"))
     implementation(project(":rfweeks"))
+    implementation("io.ktor:ktor-client-okhttp-jvm:3.5.0")
 
     // Base functionality
     implementation(libs.kotlinxCoroutines)
@@ -53,7 +54,8 @@ dependencies {
     implementation(libs.kotlinxSerializationYaml)
     implementation(libs.bundles.koin)
 
-    implementation("io.ktor:ktor-client-apache")
+    implementation(libs.bundles.ktorClient)
+    implementation("io.ktor:ktor-client-okhttp-jvm:3.5.0")
 
     implementation("io.ktor:ktor-server-core")
     implementation("io.ktor:ktor-server-config-yaml")
@@ -67,11 +69,9 @@ dependencies {
     implementation("io.ktor:ktor-server-status-pages")
 
     implementation("io.ktor:ktor-server-content-negotiation")
-    implementation("io.ktor:ktor-client-content-negotiation")
-    implementation("io.ktor:ktor-client-logging")
     implementation("io.ktor:ktor-serialization-kotlinx-json")
 
-    implementation("org.mnode.ical4j:ical4j:4.2.5")
+    implementation("org.mnode.ical4j:ical4j:4.5.1")
 
     implementation(libs.bundles.persistence)
 
