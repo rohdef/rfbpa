@@ -3,7 +3,6 @@ package dk.rohdef.helperplanning.shifts
 import arrow.core.Either
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 
 interface ShiftsService {
@@ -19,7 +18,7 @@ interface ShiftsService {
     suspend fun reportIllness(principal: RfbpaPrincipal, shiftId: ShiftId): Either<WeekPlanServiceError, Shift>
     suspend fun bookShift(
         principal: RfbpaPrincipal,
-        shift: SalaryShift,
+        shift: Shift,
         helperId: HelperId
     ): Either<WeekPlanServiceError, Unit>
 }

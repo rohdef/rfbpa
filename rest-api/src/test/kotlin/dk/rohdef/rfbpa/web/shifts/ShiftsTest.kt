@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.rfbpa.web.shifts
 
 import com.auth0.jwk.JwkProvider
@@ -29,7 +27,6 @@ import dk.rohdef.rfbpa.web.persistance.shifts.TestShifts.week31
 import dk.rohdef.rfbpa.web.persistance.shifts.TestShifts.weekPlanWeek29
 import dk.rohdef.rfbpa.web.persistance.shifts.TestShifts.weekPlanWeek30
 import dk.rohdef.rfbpa.web.persistance.shifts.TestShifts.weekPlanWeek31
-import io.kotest.common.KotestInternal
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -46,9 +43,7 @@ import org.koin.dsl.module
 import org.koin.test.KoinTest
 import org.koin.test.inject
 import kotlin.time.Clock
-import kotlin.uuid.ExperimentalUuidApi
 
-@OptIn(KotestInternal::class)
 class ShiftsTest : KoinTest, RfbpaSpec({
     TestDatabaseConnection.connect()
     val url = "/api/public/shifts"
@@ -69,7 +64,7 @@ class ShiftsTest : KoinTest, RfbpaSpec({
                     single { JwkProvider { jwk } }
 
                     single { RfbpaTime(get()) }
-                    single<SalarySystemRepository> { weekPlanService.salarySystem }
+                    single<SalarySystemRepository<*, *>> { weekPlanService.salarySystem }
                     single<WeekSynchronizationRepository> { weekPlanService.synchronizationRepository }
                     single<ShiftRepository> { weekPlanService.shiftRepository }
                     single<HelpersRepository> { weekPlanService.helpersRepository }

@@ -1,6 +1,6 @@
 package dk.rohdef.rfbpa.web.persistance.shifts
 
-import dk.rohdef.helperplanning.generateUuid
+import app.softwork.uuid.generateUuid
 import dk.rohdef.helperplanning.shifts.HelperBooking
 import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.Shift.Companion.copyUnsafe
@@ -9,7 +9,6 @@ import dk.rohdef.helperplanning.shifts.WeekPlan
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import kotlinx.datetime.DayOfWeek
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 internal fun interface ShiftBuilderOnDay {
@@ -20,7 +19,6 @@ internal fun interface ShiftBuilderAtStart {
     fun end(hours: Int, minutes: Int): Shift
 }
 
-@OptIn(ExperimentalUuidApi::class)
 internal object TestShifts {
     internal val shiftIdNamespace = Uuid.parse("ffe95790-1bc3-4283-8988-7c16809ac47d")
 
@@ -58,8 +56,6 @@ internal object TestShifts {
             }
         }
     }
-
-    fun Shift.book(helperBooking: HelperBooking): Shift = this.copyUnsafe(helperBooking = helperBooking)
 
     val week29 = YearWeek(2024, 29)
     val week30 = YearWeek(2024, 30)

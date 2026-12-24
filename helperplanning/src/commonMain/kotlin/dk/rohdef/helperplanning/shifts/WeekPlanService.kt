@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.NonEmptyList
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
@@ -17,6 +16,6 @@ interface WeekPlanService {
     suspend fun createShift(principal: RfbpaPrincipal, start: YearWeekDayAtTime, end: YearWeekDayAtTime) : Either<WeekPlanServiceError, Shift>
     suspend fun shifts(principal: RfbpaPrincipal, yearWeekInterval: YearWeekInterval): Either<WeekPlanServiceError, List<WeekPlan>>
 
-    suspend fun bookHelper(principal: RfbpaPrincipal, shift: SalaryShift, helperId: HelperId): Either<WeekPlanServiceError, Unit>
+    suspend fun bookHelper(principal: RfbpaPrincipal, shift: Shift, helperId: HelperId): Either<WeekPlanServiceError, Unit>
     suspend fun unbookHelper(principal: RfbpaPrincipal, shiftId: ShiftId): Either<WeekPlanServiceError, Unit>
 }

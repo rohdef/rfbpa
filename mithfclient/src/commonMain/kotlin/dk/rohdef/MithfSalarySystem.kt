@@ -1,6 +1,7 @@
 package dk.rohdef
 
 import arrow.core.Either
+import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.handleErrorWith
 import arrow.core.raise.either
@@ -8,12 +9,12 @@ import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.salary_helper.SalaryHelper
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
+import dk.rohdef.helperplanning.shifts.HelperBooking
 import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
+import dk.rohdef.mithfclient.CreateShiftError
 import dk.rohdef.mithfclient.MithfClient
 import dk.rohdef.mithfclient.authentication.AuthenticationRepository
 import dk.rohdef.mithfclient.authentication.Credentials
@@ -91,29 +92,36 @@ class MithfSalarySystem(
             .map { it.helperId }
             .getOrElse {
                 val mapping = HelperIdMapping(HelperId.generateId(), helperNumber, mithfHelperId)
-                helperReferences.saveHelperReference(mapping).bind()
+                helperReferences.saveHelperReference(mapping).mapLeft { }.bind()
             }
         SalaryHelper(helperId, name, helperNumber.value, mithfHelperId.value, email)
     }
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shift: SalaryShift,
+        shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
         val (session, shiftPlanToken) = ensureLoggedIn(subject)
             .mapLeft { TODO("Represent missing credentials as a booking error") }
             .bind()
 
-        val shiftReference = shiftReferences.shiftIdToMithfShiftId(shift.shiftId)
-            .mapLeft { SalarySystemRepository.BookingError.ShiftNotFound(shift.shiftId) }
+        val shiftId = shift.shiftId
+        val shiftReference = shiftReferences.shiftIdToMithfShiftId(shiftId)
+            .mapLeft { SalarySystemRepository.BookingError.ShiftNotFound(shiftId) }
             .bind()
 
         val helperReference = helperReferences.helperById(helperId)
             .mapLeft { SalarySystemRepository.BookingError.HelperNotFound(helperId) }
             .bind()
 
-        mithfClient.bookShift(shiftPlanToken, shiftReference, shift.start, helperReference.mithfHelperId, session)
+        mithfClient.bookShift(
+            shiftPlanToken,
+            shiftReference,
+            shift.start,
+            helperReference.mithfHelperId,
+            session,
+        )
             .mapLeft { TODO("$it") }
             .bind()
     }
@@ -147,21 +155,36 @@ class MithfSalarySystem(
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime
-    ): Either<ShiftsError, SalaryShift> = either {
+    ): Either<ShiftsError, Shift> = either {
         val (session, shiftPlanToken) = ensureLoggedIn(subject)
             .mapLeft { ShiftsError.NotAuthorized }
             .bind()
 
         log.info { "Creating shift $start to $end" }
         mithfClient.createShift(shiftPlanToken, start, end, session)
-            .mapLeft { TODO() }
-            .map { response ->
-                SalaryShift(
-                    SalaryBooking.NoBooking,
+            .mapLeft {
+                when (it) {
+                    is CreateShiftError.InvalidToken -> ShiftsError.NotAuthorized
+                    is CreateShiftError.Unknown -> TODO()
+                }
+            }
+            .flatMap { response ->
+                Shift.create(
+                    HelperBooking.NoBooking,
                     shiftIdFor(response.mithfShiftId).getOrElse { error("Failed to save shift reference") },
                     start,
                     end,
+                    listOf(),
+                    listOf(),
                 )
+            }
+            .mapLeft {
+                when (it) {
+                    Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
+                    Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
+                    is Shift.ShiftError.StartAfterEnd -> TODO()
+                    else -> TODO()
+                }
             }
             .bind()
     }
@@ -169,7 +192,7 @@ class MithfSalarySystem(
     internal suspend fun shiftIdFor(mithfShiftId: MithfShiftId): Either<Unit, ShiftId> = either {
         shiftReferences.mithfShiftIdToShiftId(mithfShiftId).getOrElse {
             val shiftId = ShiftId.generateId()
-            shiftReferences.saveShiftReference(mithfShiftId, shiftId).bind()
+            shiftReferences.saveShiftReference(mithfShiftId, shiftId).mapLeft { }.bind()
             shiftId
         }
     }

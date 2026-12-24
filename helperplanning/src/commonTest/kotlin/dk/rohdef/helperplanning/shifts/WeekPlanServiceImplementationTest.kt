@@ -127,7 +127,7 @@ class WeekPlanServiceImplementationTest : FunSpec({
         test("booking a helper") {
             val booking = weekPlanService.bookHelper(
                 PrincipalsTestData.FiktivusMaximus.allRoles,
-                week8shift2.shiftId,
+                week8shift2,
                 HelperTestData.permanentHipHop.id,
             )
 

@@ -126,7 +126,12 @@ class MithfClient(
         }
     }
 
-    suspend fun createShift(shiftPlanToken: ShiftPlanToken, start: YearWeekDayAtTime, end: YearWeekDayAtTime, session: MithfSession): Either<ErrorResponse, CreateShiftResponse> = either {
+    suspend fun createShift(
+        shiftPlanToken: ShiftPlanToken,
+        start: YearWeekDayAtTime,
+        end: YearWeekDayAtTime,
+        session: MithfSession,
+    ): Either<CreateShiftError, CreateShiftResponse> = either {
         // TODO use well defined formatting
         val response = client.submitForm(
             urls.shiftApi,
@@ -147,7 +152,12 @@ class MithfClient(
 
         val shiftResponse = when (val body = response.body<CreateShiftResult>()) {
             is CreateShiftResponse -> body
-            is ErrorResponse -> raise(body)
+            is ErrorResponse -> raise(
+                when (body.message) {
+                    "Invalid token" -> CreateShiftError.InvalidToken(start, end)
+                    else -> CreateShiftError.Unknown(body.message)
+                },
+            )
         }
         if (shiftResponse.mithfShiftIds.size != 1) {
             log.warn { "Multiple Mithf shift IDs returned: ${shiftResponse.mithfShiftIds}, main ID is ${shiftResponse.mithfShiftId}" }
@@ -156,7 +166,13 @@ class MithfClient(
 
     }
 
-    suspend fun bookShift(shiftPlanToken: ShiftPlanToken, mithfShiftId: MithfShiftId, start: YearWeekDayAtTime, mithfHelperId: MithfHelperId, session: MithfSession): Either<ErrorResponse, BookShiftResponse> = either {
+    suspend fun bookShift(
+        shiftPlanToken: ShiftPlanToken,
+        mithfShiftId: MithfShiftId,
+        start: YearWeekDayAtTime,
+        mithfHelperId: MithfHelperId,
+        session: MithfSession
+    ): Either<BookShiftError, BookShiftResponse> = either {
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
@@ -171,7 +187,15 @@ class MithfClient(
 
         when (val body = response.body<BookShiftResult>()) {
             is BookShiftResponse -> body
-            is ErrorResponse -> raise(body)
+            is ErrorResponse -> raise(
+                when (body.message) {
+                    "Invalid token" -> BookShiftError.InvalidToken(
+                        mithfShiftId,
+                        mithfHelperId,
+                    )
+                    else -> BookShiftError.Unknown(body.message)
+                },
+            )
         }
     }
 }

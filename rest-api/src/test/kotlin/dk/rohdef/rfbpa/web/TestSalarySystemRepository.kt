@@ -21,7 +21,7 @@ typealias SalaryShiftsErrorRunner = (yearWeek: YearWeek) -> Either<ShiftsError, 
 
 class TestSalarySystemRepository(
     val memoryWeekPlanRepository: MemorySalarySystemRepository = MemorySalarySystemRepository(),
-) : SalarySystemRepository by memoryWeekPlanRepository {
+) : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> by memoryWeekPlanRepository {
     private val _shiftsErrorRunners = mutableListOf<SalaryShiftsErrorRunner>()
     fun addShiftsErrorRunner(errorRunner: SalaryShiftsErrorRunner) {
         _shiftsErrorRunners.add(errorRunner)

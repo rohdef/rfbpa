@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.rfbpa.web.shifts
 
 import arrow.core.raise.withError
@@ -24,7 +22,6 @@ import io.ktor.server.request.*
 import io.ktor.server.resources.delete
 import io.ktor.server.routing.*
 import org.koin.ktor.ext.inject
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private val log = KotlinLogging.logger {}

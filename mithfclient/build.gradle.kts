@@ -38,6 +38,7 @@ kotlin {
         }
 
         jvmMain.dependencies {
+            implementation("io.ktor:ktor-client-okhttp-jvm:3.5.0")
             implementation(libs.ksoup)
             implementation(libs.rfjs)
             implementation(libs.bundles.loggingJvm)

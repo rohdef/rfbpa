@@ -1,17 +1,14 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
+import app.softwork.uuid.generateUuid
 import arrow.core.Either
 import arrow.core.raise.either
 import dk.rohdef.helperplanning.MemoryHelpersRepository
-import dk.rohdef.helperplanning.generateUuid
 import dk.rohdef.helperplanning.helpers.Helper
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.shifts.yaml.RfbpaBooking
 import dk.rohdef.helperplanning.shifts.yaml.SalaryBooking
 import dk.rohdef.helperplanning.shifts.yaml.Shifties
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class HelperMananger private constructor(

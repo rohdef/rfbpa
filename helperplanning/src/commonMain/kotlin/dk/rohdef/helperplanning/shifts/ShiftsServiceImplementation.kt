@@ -1,25 +1,19 @@
 package dk.rohdef.helperplanning.shifts
 
 import arrow.core.Either
-import arrow.core.left
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
-import arrow.core.right
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.ShiftRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.helpers.HelpersRepository
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import kotlin.uuid.Uuid
 
 class ShiftsServiceImplementation(
     private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
-    private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,
 ) : ShiftsService {
     override suspend fun shiftById(
@@ -68,7 +62,7 @@ class ShiftsServiceImplementation(
 
     override suspend fun bookShift(
         principal: RfbpaPrincipal,
-        shift: SalaryShift,
+        shift: Shift,
         helperId: HelperId,
     ): Either<WeekPlanServiceError, Unit> = either {
         val shiftId = shift.shiftId
@@ -118,12 +112,12 @@ class ShiftsServiceImplementation(
         shift: Shift
     ): Either<WeekPlanServiceError, Shift> = either {
         val replacementShift = salarySystem.createShift(subject, shift.start, shift.end)
-            .mapLeft { it.toServiceError() }.bind()
-            .toShift(subject)
-            .mapLeft { TODO() }.bind()
+            .mapLeft { it.toServiceError() }
+            .bind()
 
         shiftRepository.createOrUpdate(subject, replacementShift)
-            .mapLeft { it.toServiceError() }.bind()
+            .mapLeft { it.toServiceError() }
+            .bind()
     }
 
     private suspend fun reportAndRegisterIllness(
@@ -171,28 +165,5 @@ class ShiftsServiceImplementation(
                 this.shiftId
             )
         }
-    }
-
-    private suspend fun SalaryShift.toShift(subject: RfbpaPrincipal.Subject): Either<Unit, Shift> = either {
-        val existingBooking: suspend () -> Either<Unit, HelperId> = {
-            shiftRepository.findBooking(subject, shiftId)
-                .fold({
-                    when (it) {
-                        ShiftsError.NotAuthorized -> Unit.left()
-                        is ShiftsError.ShiftNotFound -> helpersRepository.create(
-                            dk.rohdef.helperplanning.helpers.Helper(
-                                HelperId.generateId(),
-                                "Vacancy",
-                                Uuid.random().toHexString(),
-                            )
-                        )
-                            .map { it.id }
-                            .mapLeft { }
-                    }
-                })
-                { it.right() }
-        }
-
-        toShift(existingBooking).bind()
     }
 }

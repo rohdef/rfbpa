@@ -4,7 +4,6 @@ import arrow.core.Either
 import arrow.core.raise.either
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.salary_helper.SalaryHelper
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
 import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
@@ -24,7 +23,7 @@ interface SalarySystemRepository
 
     suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shift: SalaryShift,
+        shift: Shift,
         helperId: HelperId,
     ): Either<BookingError, Unit>
 
@@ -52,7 +51,7 @@ interface SalarySystemRepository
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime
-    ): Either<ShiftsError, SalaryShift>
+    ): Either<ShiftsError, Shift>
 
     sealed interface BookingError {
         data class ShiftNotFound(val shiftId: ShiftId) : BookingError

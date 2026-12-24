@@ -8,7 +8,7 @@ import java.net.URI
 
 object TestConfiguration {
     val default = RfBpaConfig(
-        Mithf("", "", "", ""),
+        Mithf("", "", ""),
         Auth(
             URI("http://localhost:1234/realms/rfbpa/protocol/openid-connect/certs").toURL(),
             "http://localhost:1234/test"
