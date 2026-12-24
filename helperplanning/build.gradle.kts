@@ -20,6 +20,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlinxSerializationYaml)
             implementation(libs.bundles.kotest)
+
+            // TODO convert to kotlin UUID when there is a solution for V5 (or V3 UUIDs)
+            implementation("app.softwork:kotlinx-uuid-core:0.1.7")
         }
 
         jvmMain.dependencies {}

@@ -2,6 +2,8 @@
 # Manual edits can break the build and are not advised.
 # This file is expected to be part of source control.
 # To regenerate this file, run: ./gradlew :helperplanning:dependencies --write-locks
+app.softwork:kotlinx-uuid-core-jvm:0.1.7=jvmTestCompileClasspath,jvmTestRuntimeClasspath
+app.softwork:kotlinx-uuid-core:0.1.7=allTestSourceSetsCompileDependenciesMetadata,commonTestResolvableDependenciesMetadata,jvmTestCompileClasspath,jvmTestResolvableDependenciesMetadata,jvmTestRuntimeClasspath
 com.github.ajalt.colormath:colormath:3.6.0=allTestSourceSetsCompileDependenciesMetadata,commonTestResolvableDependenciesMetadata,jvmTestResolvableDependenciesMetadata
 com.github.ajalt.mordant:mordant-core:3.0.2=allTestSourceSetsCompileDependenciesMetadata,commonTestResolvableDependenciesMetadata,jvmTestResolvableDependenciesMetadata
 com.github.ajalt.mordant:mordant:3.0.2=allTestSourceSetsCompileDependenciesMetadata,commonTestResolvableDependenciesMetadata,jvmTestResolvableDependenciesMetadata

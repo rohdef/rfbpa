@@ -46,7 +46,7 @@ dependencies {
     // Base types
     implementation(libs.arrowKtCore)
     implementation(libs.kotlinxDateTime)
-    implementation("app.softwork:kotlinx-uuid-core:0.0.26")
+    implementation("app.softwork:kotlinx-uuid-core:0.1.7")
 
     implementation(libs.bundles.loggingJvm)
     implementation(libs.bundles.kotlinxSerializationJson)

@@ -1,7 +1,6 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning
 
+import app.softwork.uuid.generateUuid
 import arrow.core.Either
 import arrow.core.raise.either
 import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
@@ -12,7 +11,6 @@ import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDay
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 typealias SalaryShiftsErrorRunner = (yearWeek: YearWeek) -> Either<ShiftsError, Unit>
@@ -21,7 +19,7 @@ typealias CreateSalaryShiftErrorRunner = (start: YearWeekDayAtTime, end: YearWee
 class TestSalarySystemRepository(
     val memoryWeekPlanRepository: MemorySalarySystemRepository = MemorySalarySystemRepository(),
     var idGenerator: IdGenerator = IdGenerator.Default
-) : SalarySystemRepository by memoryWeekPlanRepository {
+) : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> by memoryWeekPlanRepository {
     interface IdGenerator {
         fun generate(vararg seeds: Any): ShiftId
 

@@ -47,7 +47,6 @@ class ShiftsServiceImplementationTest : FunSpec({
             dataHelper.shiftRepository,
             dataHelper.helpers.helpers,
             dataHelper.weekSynchronizationRepository,
-//            time,
         )
 
         weekPlanService = WeekPlanServiceImplementation(
