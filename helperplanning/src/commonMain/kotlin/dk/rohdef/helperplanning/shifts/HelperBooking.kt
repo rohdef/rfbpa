@@ -7,6 +7,10 @@ sealed interface HelperBooking {
         override fun toString(): String = "NoBooking"
     }
 
+    object Vacancy : HelperBooking {
+        override fun toString(): String = "Vacancy"
+    }
+
     @JvmInline
     value class Booked(val helper: HelperId) : HelperBooking
 }

@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class, ExperimentalUuidApi::class, ExperimentalUuidApi::class)
-
 package dk.rohdef.rfbpa.web.persistance.shifts
 
 import arrow.core.Either
@@ -21,7 +19,6 @@ import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.upsert
-import kotlin.uuid.ExperimentalUuidApi
 
 class DatabaseShifts : ShiftRepository {
     private fun rowToShift(row: ResultRow): Shift {
@@ -136,6 +133,7 @@ class DatabaseShifts : ShiftRepository {
         when (booking) {
             is HelperBooking.Booked -> changeBooking(shift.shiftId, booking)
             HelperBooking.NoBooking -> unbookShift(shift.shiftId)
+            HelperBooking.Vacancy -> TODO("Needs to be updated after change of salary helpers")
         }
 
         shift.right()

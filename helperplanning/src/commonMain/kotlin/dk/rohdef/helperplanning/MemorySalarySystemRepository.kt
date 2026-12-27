@@ -56,16 +56,25 @@ class MemorySalarySystemRepository : SalarySystemRepository<MemorySalarySystemRe
         shift: Shift,
         replacementShiftId: ShiftId
     ): Either<SalarySystemRepository.RegisterIllnessError, Unit> = either {
+        // TODO we're "forgetting" idempotency
         val shiftId = shift.shiftId
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.RegisterIllnessError.ShiftNotFound(shiftId)
         }
-        // TODO remove local date time - will probably fix itself when typed properly???
-        val illness = Registration.Illness
+        val replacementShift = ensureNotNull(_shifts.getValue(subject)[replacementShiftId]) {
+            SalarySystemRepository.RegisterIllnessError.ShiftNotFound(replacementShiftId)
+        }
 
-        val illShift = shift.copyUnsafe(registrations = shift.registrations + illness)
+        val illShift = shift.copyUnsafe(
+            registrations = shift.registrations + Registration.Illness,
+            references = shift.references + Reference.From(replacementShiftId, Reference.LinkType.ILLNESS),
+        )
+        val replacementForIllness = replacementShift.copyUnsafe(
+            references = replacementShift.references + Reference.To(shiftId, Reference.LinkType.ILLNESS),
+        )
 
         _shifts.letValue(subject) { it + (shiftId to illShift) }
+        _shifts.letValue(subject) { it + (replacementShiftId to replacementForIllness) }
     }
 
     override suspend fun unbookShift(

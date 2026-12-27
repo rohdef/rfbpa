@@ -12,6 +12,7 @@ import dk.rohdef.mithfclient.helper.MithfHelperNumber
 import dk.rohdef.rfbpa.web.DatabaseConnection
 import dk.rohdef.rfbpa.web.DatabaseConnection.databaseQuery
 import dk.rohdef.rfbpa.web.DatabaseConnection.dbQuery
+import io.github.oshai.kotlinlogging.KotlinLogging
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.or
@@ -19,6 +20,8 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 
 class DatabaseMithfHelperReferences : HelperReferences {
+    private val log = KotlinLogging.logger {}
+
     private fun mapping(row: ResultRow) = HelperIdMapping(
         HelperId(row[MithfHelperReferenceTable.helperId]),
         MithfHelperNumber(row[MithfHelperReferenceTable.helperNumber]),
@@ -50,7 +53,7 @@ class DatabaseMithfHelperReferences : HelperReferences {
         }
 
     override suspend fun saveHelperReference(
-        mapping: HelperIdMapping
+        mapping: HelperIdMapping,
     ): Either<HelperReferences.SaveHelperReferenceError, HelperId> = databaseQuery({
         when (it) {
             DatabaseConnection.SqlError.Conflict -> HelperReferences.SaveHelperReferenceError.Conflict(mapping)
@@ -75,7 +78,7 @@ class DatabaseMithfHelperReferences : HelperReferences {
             }
 
             1 -> existing.single()
-                .apply {
+                .also {
                     ensure(it == mapping) { HelperReferences.SaveHelperReferenceError.Conflict(mapping) }
                 }.helperId
 

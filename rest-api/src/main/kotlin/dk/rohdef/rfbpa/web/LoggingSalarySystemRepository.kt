@@ -4,8 +4,8 @@ import arrow.core.Either
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
+import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.rfweeks.YearWeek
@@ -19,7 +19,7 @@ class LoggingSalarySystemRepository<Wrapped: SalarySystemRepository<Wrapped, Cre
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shift: SalaryShift,
+        shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> {
         log.debug { "Booking shift ${shift.shiftId} to helper ${helperId}" }
@@ -46,7 +46,7 @@ class LoggingSalarySystemRepository<Wrapped: SalarySystemRepository<Wrapped, Cre
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
-    ): Either<ShiftsError, SalaryShift> {
+    ): Either<ShiftsError, Shift> {
         log.debug { "Creating shift: ${start.week} ${start.dayOfWeek} ${start.time} -- ${end.time}" }
         val shift = salarySystemRepository.createShift(subject, start, end)
 

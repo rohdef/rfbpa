@@ -132,7 +132,9 @@ class ShiftsServiceImplementation(
             shift.end,
             shift.registrations + Registration.Illness,
             shift.references + Reference.From(replacementShiftId, Reference.LinkType.ILLNESS),
-        ).mapLeft { TODO() }.bind()
+        )
+            .mapLeft { it.toServiceError() }
+            .bind()
 
         salarySystem.reportIllness(subject, shift, replacementShiftId)
             .mapLeft { it.toServiceError() }
@@ -152,18 +154,20 @@ class ShiftsServiceImplementation(
         }
     }
 
-    private fun ShiftsError.toServiceError(): WeekPlanServiceError {
-        return when (this) {
-            ShiftsError.NotAuthorized -> WeekPlanServiceError.CannotCommunicateWithShiftsRepository
-            is ShiftsError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInShiftSystem(shiftId)
-        }
+    private fun Shift.ShiftError.toServiceError(): WeekPlanServiceError = when (this) {
+        Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
+        Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
+        is Shift.ShiftError.StartAfterEnd -> TODO()
     }
 
-    private fun SalarySystemRepository.RegisterIllnessError.toServiceError(): WeekPlanServiceError {
-        return when (this) {
-            is SalarySystemRepository.RegisterIllnessError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInSalarySystem(
-                this.shiftId
-            )
-        }
+    private fun ShiftsError.toServiceError(): WeekPlanServiceError = when (this) {
+        ShiftsError.NotAuthorized -> WeekPlanServiceError.CannotCommunicateWithShiftsRepository
+        is ShiftsError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInShiftSystem(shiftId)
+    }
+
+    private fun SalarySystemRepository.RegisterIllnessError.toServiceError(): WeekPlanServiceError = when (this) {
+        is SalarySystemRepository.RegisterIllnessError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInSalarySystem(
+            this.shiftId
+        )
     }
 }

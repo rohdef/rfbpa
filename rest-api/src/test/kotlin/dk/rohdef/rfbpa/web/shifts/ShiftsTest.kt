@@ -1,7 +1,6 @@
 package dk.rohdef.rfbpa.web.shifts
 
 import com.auth0.jwk.JwkProvider
-import dk.rohdef.helperplanning.RfbpaTime
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.ShiftRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
@@ -63,7 +62,6 @@ class ShiftsTest : KoinTest, RfbpaSpec({
                     single<Clock> { Clock.System }
                     single { JwkProvider { jwk } }
 
-                    single { RfbpaTime(get()) }
                     single<SalarySystemRepository<*, *>> { weekPlanService.salarySystem }
                     single<WeekSynchronizationRepository> { weekPlanService.synchronizationRepository }
                     single<ShiftRepository> { weekPlanService.shiftRepository }

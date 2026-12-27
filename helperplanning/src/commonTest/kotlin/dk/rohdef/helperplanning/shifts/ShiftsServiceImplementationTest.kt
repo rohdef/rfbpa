@@ -1,13 +1,9 @@
 package dk.rohdef.helperplanning.shifts
 
 import dk.rohdef.helperplanning.PrincipalsTestData
-import dk.rohdef.helperplanning.RfbpaTime
 import dk.rohdef.helperplanning.TestSalarySystemRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryRegistration
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.shifts.Shift.Companion.copyUnsafe
 import dk.rohdef.helperplanning.shifts.yaml.Shifties
 import dk.rohdef.rfweeks.YearWeek
@@ -26,7 +22,6 @@ class ShiftsServiceImplementationTest : FunSpec({
     val schedule = WeekPlanServiceImplementationTest::class.java.classLoader
         .getResource("shifts/synchronization-schedules.yaml")!!.readText()
     val shifties = Yaml.decodeFromString(Shifties.serializer(), schedule)
-    val time = RfbpaTime(FixedClock())
 
     lateinit var dataHelper: DataHelper
 
@@ -45,7 +40,6 @@ class ShiftsServiceImplementationTest : FunSpec({
         shiftService = ShiftsServiceImplementation(
             dataHelper.salarySystem,
             dataHelper.shiftRepository,
-            dataHelper.helpers.helpers,
             dataHelper.weekSynchronizationRepository,
         )
 
@@ -64,14 +58,13 @@ class ShiftsServiceImplementationTest : FunSpec({
                 val shiftId = ShiftId.generateId()
                 dataHelper.salarySystem.addShift(
                     PrincipalsTestData.FiktivusMaximus.subject,
-                    SalaryShift(
-                        SalaryBooking.Helper(HelperId.generateId()),
+                    Shift.createUnsafe(
+                        HelperBooking.Booked(HelperId.generateId()),
                         shiftId,
                         YearWeekDayAtTime.parseUnsafe("2026-W18-3T11:30"),
                         YearWeekDayAtTime.parseUnsafe("2026-W18-3T22:15"),
-                        listOf(
-                            SalaryRegistration.Illness
-                        ),
+                        listOf(Registration.Illness),
+                        listOf(),
                     ),
                 )
 
@@ -92,29 +85,6 @@ class ShiftsServiceImplementationTest : FunSpec({
         }
 
         context("reporting") {
-            fun HelperBooking.toSalaryBooking(): SalaryBooking {
-                return when (this) {
-                    is HelperBooking.Booked -> SalaryBooking.Helper(this.helper)
-                    HelperBooking.NoBooking -> SalaryBooking.NoBooking
-                }
-            }
-
-            fun Registration.toSalaryRegistration(): SalaryRegistration {
-                return when (this) {
-                    Registration.Illness -> SalaryRegistration.Illness
-                }
-            }
-
-            fun Shift.toSalaryShift(): SalaryShift {
-                return SalaryShift(
-                    helperBooking.toSalaryBooking(),
-                    shiftId,
-                    start,
-                    end,
-                    registrations.map { it.toSalaryRegistration() },
-                )
-            }
-
             dataHelper.salarySystem.idGenerator = TestSalarySystemRepository.IdGenerator.Random
 
             val allShifts = shifties.rfbpaShifts(dataHelper.allHelpersByShortName)
@@ -139,8 +109,8 @@ class ShiftsServiceImplementationTest : FunSpec({
                     references = listOf(Reference.From(replacementShiftId, Reference.LinkType.ILLNESS))
                 )
                 dataHelper.shiftRepository.shifts[week10Shift1.shiftId] shouldBe expectedShift
-                dataHelper.salarySystem.shifts[week10Shift1.shiftId] shouldBe expectedShift.toSalaryShift()
-                dataHelper.salarySystem.shifts[replacementShiftId] shouldBe replacementShift.toSalaryShift()
+                dataHelper.salarySystem.shifts[week10Shift1.shiftId] shouldBe expectedShift
+                dataHelper.salarySystem.shifts[replacementShiftId] shouldBe replacementShift
             }
 
             test("should create new shift") {
@@ -161,7 +131,7 @@ class ShiftsServiceImplementationTest : FunSpec({
                     )
                 )
                 dataHelper.shiftRepository.shifts[replacementShiftId] shouldBe expectedShift
-                dataHelper.salarySystem.shifts[replacementShiftId] shouldBe expectedShift.toSalaryShift().copy(registrations = listOf())
+                dataHelper.salarySystem.shifts[replacementShiftId] shouldBe expectedShift.copyUnsafe(registrations = listOf())
             }
 
             test("should only be possible on a booked shift") {
@@ -203,7 +173,7 @@ class ShiftsServiceImplementationTest : FunSpec({
                 dataHelper.salarySystem.shifts.values
                     .filter { it.start == week10Shift1.start }
                     .filter { it.end == week10Shift1.end }
-                    .shouldContainExactlyInAnyOrder(expectedNewShift.toSalaryShift(), expectedShift.toSalaryShift())
+                    .shouldContainExactlyInAnyOrder(expectedNewShift, expectedShift)
                 newShift1 shouldBeEqual newShift2
             }
 

@@ -14,13 +14,8 @@ import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.salary_helper.SalaryHelper
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryRegistration
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
-import dk.rohdef.helperplanning.shifts.Shift
-import dk.rohdef.helperplanning.shifts.ShiftId
-import dk.rohdef.helperplanning.shifts.ShiftsError
+import dk.rohdef.helperplanning.shifts.*
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -35,7 +30,12 @@ class AxpSalarySystem(
     private val configuration: AxpConfiguration,
     private val axpShiftReferences: AxpShiftReferences,
     private val helperReferences: AxpHelperReferences,
-) : SalarySystemRepository, Closeable {
+) : SalarySystemRepository<AxpSalarySystem, AxpSalarySystem.Credentials>, Closeable {
+    data class Credentials(
+        val username: String,
+        val password: String,
+    ) : SalarySystemRepository.Credentials<AxpSalarySystem>
+
     private val log = KotlinLogging.logger { }
     private val client = HttpClient(CIO) {
         install(HttpCookies)
@@ -46,6 +46,13 @@ class AxpSalarySystem(
         configuration,
     )
     private val weekPlanParser = WeekPlanParser()
+
+    override fun registerCredentials(
+        subject: RfbpaPrincipal.Subject,
+        credentials: Credentials
+    ) {
+        TODO("Not yet implemented")
+    }
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> {
         TODO("Not yet implemented")
@@ -71,7 +78,7 @@ class AxpSalarySystem(
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
-    ): Either<ShiftsError, SalaryShift> = either {
+    ): Either<ShiftsError, Shift> = either {
         ensureLoggedIn()
 
         val startInstant = start.localDateTime.toInstant(configuration.timeZone)
@@ -81,11 +88,13 @@ class AxpSalarySystem(
             .mapLeft { TODO("Domain error should be added here $it") }
             .bind()
 
-        val shift = SalaryShift(
-            SalaryBooking.NoBooking,
+        val shift = Shift.create(
+            HelperBooking.NoBooking,
             start,
             end,
         )
+            .mapLeft { TODO() }
+            .bind()
 
         axpShiftReferences.saveAxpBookingToShiftId(axpBookingId, shift.shiftId)
 
@@ -94,7 +103,7 @@ class AxpSalarySystem(
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
         ensureLoggedIn()
@@ -106,7 +115,7 @@ class AxpSalarySystem(
             }
             .bind()
             .axpTid ?: TODO("Helper does not have a TID, deal with it")
-        val axpBookingId = axpShiftReferences.shiftIdToAxpBooking(shiftId)
+        val axpBookingId = axpShiftReferences.shiftIdToAxpBooking(shift.shiftId)
             .getOrElse { TODO("Handle the optional better") }
         axpClient.bookHelper(axpBookingId, helperTid)
             .mapLeft {
@@ -114,7 +123,7 @@ class AxpSalarySystem(
                 log.error { it }
                 TODO("Error detected, improve me")
             }
-            .map { shiftId }
+            .map { shift.shiftId }
             .bind()
     }
 
@@ -136,7 +145,7 @@ class AxpSalarySystem(
             .bind()
     }
 
-    internal suspend fun AxpShift.shift(): Either<ShiftMappingError, SalaryShift> = either {
+    internal suspend fun AxpShift.shift(): Either<ShiftMappingError, Shift> = either {
         val shiftId = axpShiftReferences.axpBookingToShiftId(bookingId)
             .getOrElse {
                 ShiftId.generateId().apply {
@@ -150,15 +159,19 @@ class AxpSalarySystem(
             .mapLeft { ShiftMappingError.UnknownError }
             .bind()
 
-        SalaryShift(
+        Shift.create(
             helperBooking,
             shiftId,
             YearWeekDayAtTime.from(start),
             YearWeekDayAtTime.from(end),
+            listOf(),
+            listOf(),
         )
+            .mapLeft { TODO() }
+            .bind()
     }
 
-    internal suspend fun AxpIllnessShift.shift(): Either<ShiftMappingError, SalaryShift> = either {
+    internal suspend fun AxpIllnessShift.shift(): Either<ShiftMappingError, Shift> = either {
         val shiftId = axpShiftReferences.axpBookingToShiftId(bookingId)
             .getOrElse {
                 ShiftId.generateId().apply {
@@ -172,28 +185,29 @@ class AxpSalarySystem(
             .mapLeft { ShiftMappingError.UnknownError }
             .bind()
 
-        SalaryShift(
+        Shift.create(
             helperBooking,
             shiftId,
             YearWeekDayAtTime.from(start),
             YearWeekDayAtTime.from(end),
-            listOf(
-                SalaryRegistration.Illness
-            ),
+            listOf(Registration.Illness),
+            listOf(),
         )
+            .mapLeft { TODO() }
+            .bind()
     }
 
-    private suspend fun AxpHelperBooking.toHelperBooking(): Either<Unit, SalaryBooking> {
+    private suspend fun AxpHelperBooking.toHelperBooking(): Either<Unit, HelperBooking> {
         return when (this) {
-            AxpHelperBooking.NoBooking -> SalaryBooking.NoBooking.right()
+            AxpHelperBooking.NoBooking -> HelperBooking.NoBooking.right()
             is AxpHelperBooking.PermanentHelper -> toHelperBooking()
-            is AxpHelperBooking.VacancyBooking -> SalaryBooking.NoBooking.right()
+            is AxpHelperBooking.VacancyBooking -> HelperBooking.Vacancy.right()
         }
     }
 
-    private suspend fun AxpHelperBooking.PermanentHelper.toHelperBooking(): Either<Unit, SalaryBooking> {
+    private suspend fun AxpHelperBooking.PermanentHelper.toHelperBooking(): Either<Unit, HelperBooking> {
         val helperReference = helperReferences.helperByNumber(helperNumber)
-            .map { SalaryBooking.Helper(it.helperId) }
+            .map { HelperBooking.Booked(it.helperId) }
 
         return when (helperReference) {
             is Either.Left -> TODO("This will not work, either find a way to resync, look up helper or similar or this has to be an error")
@@ -201,16 +215,16 @@ class AxpSalarySystem(
         }
     }
 
-    private suspend fun AxpIllnessBooking.toHelperBooking(): Either<Unit, SalaryBooking> {
+    private suspend fun AxpIllnessBooking.toHelperBooking(): Either<Unit, HelperBooking> {
         return when (this) {
             is AxpIllnessBooking.PermanentHelper -> toHelperBooking()
             AxpIllnessBooking.VacancyBooking -> TODO("Dealing with illness and vacancies is currently not supported")
         }
     }
 
-    private suspend fun AxpIllnessBooking.PermanentHelper.toHelperBooking(): Either<Unit, SalaryBooking> {
+    private suspend fun AxpIllnessBooking.PermanentHelper.toHelperBooking(): Either<Unit, HelperBooking> {
         val helperReference = helperReferences.helperByNumber(helperNumber)
-            .map { SalaryBooking.Helper(it.helperId) }
+            .map { HelperBooking.Booked(it.helperId) }
 
         return when (helperReference) {
             is Either.Left -> TODO("We probably want to send a domain error now - either that or find the desired number")
@@ -241,12 +255,12 @@ class AxpSalarySystem(
         val axpShiftPlan = axpClient.shifts(yearWeek)
         val weekPlan = weekPlanParser.parse(axpShiftPlan.bodyAsText(), this@AxpSalarySystem::illnessBooking)
 
-        val axpToDomainShift: suspend (AxpShift) -> SalaryShift = {
+        val axpToDomainShift: suspend (AxpShift) -> Shift = {
             it.shift()
                 .mapLeft { TODO() }
                 .bind()
         }
-        val axpToDomainShiftI: suspend (AxpIllnessShift) -> SalaryShift = {
+        val axpToDomainShiftI: suspend (AxpIllnessShift) -> Shift = {
             it.shift()
                 .mapLeft { TODO() }
                 .bind()

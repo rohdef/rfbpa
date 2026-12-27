@@ -1,5 +1,7 @@
 package dk.rohdef.axpclient.parsing
 
+import com.fleeksoft.ksoup.Ksoup
+import com.fleeksoft.ksoup.nodes.Element
 import dk.rohdef.axpclient.AxpBookingId
 import dk.rohdef.axpclient.helper.AxpIllnessBooking
 import dk.rohdef.axpclient.helper.HelperNumber
@@ -7,14 +9,12 @@ import dk.rohdef.axpclient.shift.AxpIllnessShift
 import dk.rohdef.axpclient.shift.AxpShift
 import dk.rohdef.axpclient.shift.WeekPlan
 import dk.rohdef.axpclient.shift.Weekday
-import org.jsoup.Jsoup
-import org.jsoup.nodes.Element
 
 internal class WeekPlanParser {
     private val shiftParser = ShiftParser()
 
     suspend fun parse(body: String, helperBooking: suspend (AxpBookingId) -> AxpIllnessBooking): WeekPlan {
-        val shiftTable = Jsoup.parse(body)
+        val shiftTable = Ksoup.parse(body)
             .body()
             .select("#mstatus .prettygrey")
             .get(0)
@@ -56,10 +56,10 @@ internal class WeekPlanParser {
     }
 
     fun illnessBooking(body: String): AxpIllnessBooking {
-        val checkedCheckbox = Jsoup.parse(body)
+        val checkedCheckbox = Ksoup.parse(body)
             .body()
             .select(".citizen_search_result_container input[type=\"checkbox\"]")
-            .first { it.hasAttr("checked") }!! // TODO Better execption/error
+            .first { it.hasAttr("checked") }
 
         val helperNumber = checkedCheckbox.bookinData()
 
@@ -71,7 +71,7 @@ internal class WeekPlanParser {
     }
 
     private fun Element.bookinData(): String =
-        this.`val`()
+        this.value()
             .trim()
             .let {
                 if (it.isBlank()) throw IllegalArgumentException("Helper Number cannot be blank")
