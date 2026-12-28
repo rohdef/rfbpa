@@ -1,5 +1,5 @@
 [versions]
-kotlinVersion = "2.4.10"
+kotlinVersion = "2.5.0"
 
 benManesVersions = "0.54.0"
 
@@ -10,7 +10,7 @@ yamlkt = "0.13.0"
 
 arrowKt = "2.3.0.1"
 
-log4j = "3.0.0-beta2"
+log4j = "2.26.1"
 slf4j = "2.1.0-alpha1"
 kotlinLogging = "7.0.5"
 
