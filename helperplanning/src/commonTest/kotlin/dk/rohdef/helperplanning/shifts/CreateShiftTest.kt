@@ -2,8 +2,6 @@ package dk.rohdef.helperplanning.shifts
 
 import arrow.core.left
 import dk.rohdef.helperplanning.*
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
 import dk.rohdef.rfweeks.YearWeek
 import io.kotest.assertions.arrow.core.shouldBeLeft
@@ -15,19 +13,6 @@ import io.kotest.matchers.shouldBe
 import kotlinx.datetime.DayOfWeek
 
 class CreateShiftTest : FunSpec({
-    fun Shift.toSalaryShift(): SalaryShift {
-        val booking = when (this.helperBooking) {
-            is HelperBooking.Booked -> SalaryBooking.Helper(this.helperBooking.helper)
-            HelperBooking.NoBooking -> SalaryBooking.NoBooking
-        }
-        return SalaryShift(
-            booking,
-            this.shiftId,
-            this.start,
-            this.end,
-        )
-    }
-
     val salarySystemRepository = TestSalarySystemRepository()
     val shiftRepository = TestShiftRespository()
     val helpersRepository = MemoryHelpersRepository()
@@ -77,7 +62,7 @@ class CreateShiftTest : FunSpec({
         weekPlanService.createShift(PrincipalsTestData.FiktivusMaximus.allRoles, shift1Start, shift1End)
 
         val expectedShifts = listOf(testShift1)
-        salarySystemRepository.shiftList shouldContainExactly expectedShifts.map { it.toSalaryShift() }
+        salarySystemRepository.shiftList shouldContainExactly expectedShifts
         shiftRepository.shiftList shouldContainExactly expectedShifts
 
         val expectedSynchronizationStates = all2024Weeks.associateWith {
@@ -99,7 +84,7 @@ class CreateShiftTest : FunSpec({
         weekPlanService.createShift(PrincipalsTestData.FiktivusMaximus.allRoles, shift1Start, shift1End)
 
         val expectedShifts = listOf(testShift1)
-        salarySystemRepository.shiftList shouldContainExactly expectedShifts.map { it.toSalaryShift() }
+        salarySystemRepository.shiftList shouldContainExactly expectedShifts
         shiftRepository.shiftList shouldContainExactly expectedShifts
 
         val expectedSynchronizationWeek1To12 = week1to12.associateWith {
@@ -127,7 +112,7 @@ class CreateShiftTest : FunSpec({
         weekPlanService.createShift(PrincipalsTestData.FiktivusMaximus.allRoles, shift1Start, shift1End)
 
         val expectedShifts = listOf(testShift1)
-        salarySystemRepository.shiftList shouldContainExactly expectedShifts.map { it.toSalaryShift() }
+        salarySystemRepository.shiftList shouldContainExactly expectedShifts
         shiftRepository.shiftList shouldContainExactly expectedShifts
 
         val expectedSynchronizationWeek1To12 = week1to12.associateWith {
@@ -155,7 +140,7 @@ class CreateShiftTest : FunSpec({
         weekPlanService.createShift(PrincipalsTestData.FiktivusMaximus.allRoles, shift1Start, shift1End)
             .shouldBeLeft()
 
-        salarySystemRepository.shiftList shouldContainExactly listOf(testShift1.toSalaryShift())
+        salarySystemRepository.shiftList shouldContainExactly listOf(testShift1)
         shiftRepository.shiftList shouldContainExactly listOf()
     }
 
@@ -185,12 +170,12 @@ class CreateShiftTest : FunSpec({
                 .shouldBeRight()
 
             val fiktivusShiftsExpected = WeekPlan.unsafeFromList(week13, listOf(testShift1))
-            val fiktivusSalaryShiftsExpected = SalaryWeekPlan.unsafeFromList(week13, listOf(testShift1.toSalaryShift()))
+            val fiktivusSalaryShiftsExpected = SalaryWeekPlan.unsafeFromList(week13, listOf(testShift1))
             fiktivusSalaryWeek13 shouldBe fiktivusSalaryShiftsExpected
             fiktivusShiftsWeek13 shouldBe fiktivusShiftsExpected
 
             val realisShiftsExpected = WeekPlan.unsafeFromList(week13, listOf(testShift2))
-            val realisSalaryShiftsExpected = SalaryWeekPlan.unsafeFromList(week13, listOf(testShift2.toSalaryShift()))
+            val realisSalaryShiftsExpected = SalaryWeekPlan.unsafeFromList(week13, listOf(testShift2))
             realisSalaryWeek13 shouldBe realisSalaryShiftsExpected
             realisShiftsWeek13 shouldBe realisShiftsExpected
         }

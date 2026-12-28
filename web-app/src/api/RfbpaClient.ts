@@ -1,22 +1,24 @@
-import axios, { AxiosInstance, AxiosResponse } from "axios";
+import axios, {AxiosInstance, AxiosResponse} from "axios";
 import {WeekPlan} from "../pages/Shifts/WeekPlan";
 import {Shift} from "../pages/Shifts/Shift";
-import {parseISO} from "date-fns";
+import {formatISO, parseISO} from "date-fns";
 import {TokenAuthentication} from "../contexts/AuthenticationContext/Authentication.tsx"
+import {Helper} from "../helpers/Helper.ts"
+import {Booking, HelperBooking, NoBooking} from "../pages/Shifts/Booking.ts"
 
-export interface HelperBookingDto {
+interface HelperBookingDto {
     type: string;
-    name: string;
+    id: string;
 }
 
-export interface ShiftDto {
+interface ShiftDto {
     shiftId: string;
     start: string;
     end: string;
     helperBooking: HelperBookingDto;
 }
 
-export interface WeekPlanDto {
+interface WeekPlanDto {
     week: string;
     monday: ShiftDto[];
     tuesday: ShiftDto[];
@@ -25,6 +27,11 @@ export interface WeekPlanDto {
     friday: ShiftDto[];
     saturday: ShiftDto[];
     sunday: ShiftDto[];
+}
+
+interface HelperDto {
+    id: string;
+    name: string;
 }
 
 export class RfbpaClient {
@@ -37,18 +44,40 @@ export class RfbpaClient {
     }
 
     private toShift(shift: ShiftDto): Shift {
-        let helper: string;
+        let booking: Booking;
         if (shift.helperBooking.type === "Booking") {
-            helper = shift.helperBooking.name;
+            booking = HelperBooking.create({ id: shift.helperBooking.id });
         } else {
-            helper = "Ikke booket";
+            booking = NoBooking.instance;
         }
         return Shift.create({
             shiftId: shift.shiftId,
             start: parseISO(shift.start),
             end: parseISO(shift.end),
-            helper: helper,
+            booking: booking,
         });
+    }
+
+    private toShiftDto(shift: Shift): ShiftDto {
+        let helperBooking: HelperBookingDto
+        if (shift.booking instanceof HelperBooking) {
+            helperBooking = {
+                type: "Booking",
+                id: shift.booking.id,
+            }
+        } else {
+            helperBooking = {
+                type: "NoBooking",
+                id: "N/A",
+            }
+        }
+
+        return {
+            shiftId: shift.shiftId,
+            start: formatISO(shift.start),
+            end: formatISO(shift.end),
+            helperBooking,
+        }
     }
 
     private toWeekPlan(dto: WeekPlanDto): WeekPlan {
@@ -62,6 +91,26 @@ export class RfbpaClient {
             saturday: dto.saturday.map((s) => this.toShift(s)),
             sunday: dto.sunday.map((s) => this.toShift(s)),
         });
+    }
+
+    private toHelper(dto: HelperDto): Helper {
+        return Helper.create({
+            id: dto.id,
+            name: dto.name,
+        })
+    }
+
+    async getHelpers(token: TokenAuthentication): Promise<Helper[]> {
+        const helpers = await this.client.get<HelperDto[]>(
+            "/helpers",
+            {
+                headers: {
+                    Authorization: `Bearer ${token.token}`,
+                },
+            },
+        )
+
+        return helpers.data.map((h) => this.toHelper(h))
     }
 
     async getShiftsInWeek(week: string, token: TokenAuthentication): Promise<WeekPlan> {
@@ -82,13 +131,23 @@ export class RfbpaClient {
         return response.data.map((dto) => this.toWeekPlan(dto));
     }
 
+    async changeBooking(shiftId: string, helperId: string, token: TokenAuthentication): Promise<void> {
+        console.log(`Changing shift ${shiftId} to have helper ${helperId}`)
+        await this.client.put(`shifts/${shiftId}/booking`, helperId, {
+            headers: {
+                Authorization: `Bearer ${token.token}`,
+            },
+        });
+    }
+
     async updateShift(shift: Shift, token: TokenAuthentication): Promise<void> {
-        console.log(`Stub: Updating shift ${shift.shiftId}`, shift);
-        // await this.client.put(`shifts/${shift.shiftId}`, shift, {
-        //     headers: {
-        //         Authorization: `Bearer ${token}`,
-        //     },
-        // });
+        console.log(`Stub: Updating shift ${shift.shiftId}`, shift)
+        const shiftDto = this.toShiftDto(shift)
+        await this.client.put(`shifts/${shift.shiftId}`, shiftDto, {
+            headers: {
+                Authorization: `Bearer ${token.token}`,
+            },
+        });
     }
 
     async deleteShift(shiftId: string, token: TokenAuthentication): Promise<void> {

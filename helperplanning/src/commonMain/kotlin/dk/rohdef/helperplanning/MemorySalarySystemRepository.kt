@@ -4,40 +4,49 @@ import arrow.core.Either
 import arrow.core.raise.either
 import arrow.core.raise.ensureNotNull
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryRegistration
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
+import dk.rohdef.helperplanning.salary_helper.SalaryHelper
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
-import dk.rohdef.helperplanning.shifts.Shift
-import dk.rohdef.helperplanning.shifts.ShiftId
-import dk.rohdef.helperplanning.shifts.ShiftsError
+import dk.rohdef.helperplanning.shifts.*
+import dk.rohdef.helperplanning.shifts.Shift.Companion.copyUnsafe
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import kotlinx.datetime.DayOfWeek
 
-class MemorySalarySystemRepository : SalarySystemRepository {
+class MemorySalarySystemRepository : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> {
     fun reset() {
         _shifts.clear()
     }
 
+    override fun registerCredentials(
+        subject: RfbpaPrincipal.Subject,
+        credentials: MemorySalarySystemCredentials,
+    ) {
+        // NO-op for in memory, there is no system to authenticate with
+    }
+
+    override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> {
+        TODO("Not yet implemented")
+    }
+
     // TODO: 21/09/2024 rohdef - find isolation level - internal doesn't work
     val _shifts =
-        mutableMapOf<RfbpaPrincipal.Subject, Map<ShiftId, SalaryShift>>().withDefault { emptyMap() }
+        mutableMapOf<RfbpaPrincipal.Subject, Map<ShiftId, Shift>>().withDefault { emptyMap() }
 
-    val shifts: Map<ShiftId, SalaryShift>
+    val shifts: Map<ShiftId, Shift>
         get() = _shifts.map { it.value }
             .fold(emptyMap()) { accumulator, value -> accumulator + value }
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
-        val helperBooking = SalaryBooking.Helper(helperId)
+        val helperBooking = HelperBooking.Booked(helperId)
+        val shiftId = shift.shiftId
 
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.BookingError.ShiftNotFound(shiftId)
-        }.copy(helperBooking = helperBooking)
+        }.copyUnsafe(helperBooking = helperBooking)
 
         _shifts.letValue(subject) { it + (shiftId to shift) }
     }
@@ -47,27 +56,36 @@ class MemorySalarySystemRepository : SalarySystemRepository {
         shift: Shift,
         replacementShiftId: ShiftId
     ): Either<SalarySystemRepository.RegisterIllnessError, Unit> = either {
+        // TODO we're "forgetting" idempotency
         val shiftId = shift.shiftId
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.RegisterIllnessError.ShiftNotFound(shiftId)
         }
-        // TODO remove local date time - will probably fix itself when typed properly???
-        val illness = SalaryRegistration.Illness
+        val replacementShift = ensureNotNull(_shifts.getValue(subject)[replacementShiftId]) {
+            SalarySystemRepository.RegisterIllnessError.ShiftNotFound(replacementShiftId)
+        }
 
-        val illShift = shift.copy(registrations = shift.registrations + illness)
+        val illShift = shift.copyUnsafe(
+            registrations = shift.registrations + Registration.Illness,
+            references = shift.references + Reference.From(replacementShiftId, Reference.LinkType.ILLNESS),
+        )
+        val replacementForIllness = replacementShift.copyUnsafe(
+            references = replacementShift.references + Reference.To(shiftId, Reference.LinkType.ILLNESS),
+        )
 
         _shifts.letValue(subject) { it + (shiftId to illShift) }
+        _shifts.letValue(subject) { it + (replacementShiftId to replacementForIllness) }
     }
 
     override suspend fun unbookShift(
         subject: RfbpaPrincipal.Subject,
         shiftId: ShiftId
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
-        val helperBooking = SalaryBooking.NoBooking
+        val helperBooking = HelperBooking.NoBooking
 
         val shift = ensureNotNull(_shifts.getValue(subject)[shiftId]) {
             SalarySystemRepository.BookingError.ShiftNotFound(shiftId)
-        }.copy(helperBooking = helperBooking)
+        }.copyUnsafe(helperBooking = helperBooking)
 
         _shifts.letValue(subject) { it + (shiftId to shift) }
     }
@@ -93,11 +111,22 @@ class MemorySalarySystemRepository : SalarySystemRepository {
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
-    ): Either<ShiftsError, SalaryShift> = either {
+    ): Either<ShiftsError, Shift> = either {
         _shifts[subject] = _shifts.getValue(subject)
-        SalaryShift(SalaryBooking.NoBooking, ShiftId.generateId(), start, end)
-            .also { shift ->
+        Shift.create(
+            HelperBooking.NoBooking,
+            ShiftId.generateId(),
+            start,
+            end,
+            listOf(),
+            listOf(),
+        )
+            .mapLeft { TODO() }
+            .onRight { shift ->
                 _shifts.letValue(subject) { it + (shift.shiftId to shift)}
             }
+            .bind()
     }
+
+    object MemorySalarySystemCredentials : SalarySystemRepository.Credentials<MemorySalarySystemRepository>
 }

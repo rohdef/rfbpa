@@ -7,9 +7,8 @@ import dk.rohdef.helperplanning.MemorySalarySystemRepository
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.letValue
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
+import dk.rohdef.helperplanning.shifts.HelperBooking
 import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
@@ -21,7 +20,7 @@ typealias SalaryShiftsErrorRunner = (yearWeek: YearWeek) -> Either<ShiftsError, 
 
 class TestSalarySystemRepository(
     val memoryWeekPlanRepository: MemorySalarySystemRepository = MemorySalarySystemRepository(),
-) : SalarySystemRepository by memoryWeekPlanRepository {
+) : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> by memoryWeekPlanRepository {
     private val _shiftsErrorRunners = mutableListOf<SalaryShiftsErrorRunner>()
     fun addShiftsErrorRunner(errorRunner: SalaryShiftsErrorRunner) {
         _shiftsErrorRunners.add(errorRunner)
@@ -32,7 +31,7 @@ class TestSalarySystemRepository(
         _shiftsErrorRunners.clear()
     }
 
-    internal val shifts: Map<ShiftId, SalaryShift>
+    internal val shifts: Map<ShiftId, Shift>
         get() = memoryWeekPlanRepository.shifts
 
     override suspend fun shifts(
@@ -46,28 +45,26 @@ class TestSalarySystemRepository(
     override suspend fun createShift(
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime, end: YearWeekDayAtTime,
-    ): Either<ShiftsError, SalaryShift> {
+    ): Either<ShiftsError, Shift> {
         val shiftId = generateTestShiftId(start, end)
+        val shift = Shift.createUnsafe(
+            HelperBooking.NoBooking,
+            shiftId,
+            start,
+            end,
+            listOf(),
+            listOf(),
+        )
 
-        return addShift(subject, start, end, shiftId)
+        return addShift(subject, shift)
     }
 
     fun addShift(
         subject: RfbpaPrincipal.Subject,
         shift: Shift,
-    ): Either<ShiftsError, SalaryShift> {
-        return addShift(subject, shift.start, shift.end, shift.shiftId)
-    }
-
-    fun addShift(
-        subject: RfbpaPrincipal.Subject,
-        start: YearWeekDayAtTime, end: YearWeekDayAtTime,
-        shiftId: ShiftId,
-    ): Either<ShiftsError, SalaryShift> {
-        val shift = SalaryShift(SalaryBooking.NoBooking, shiftId, start, end)
-
+    ): Either<ShiftsError, Shift> {
         memoryWeekPlanRepository._shifts.letValue(subject) {
-            it + (shiftId to shift)
+            it + (shift.shiftId to shift)
         }
 
         return shift.right()

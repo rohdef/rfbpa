@@ -1,7 +1,6 @@
 package dk.rohdef.helperplanning.shifts.yaml
 
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking as Sb
 import dk.rohdef.helperplanning.shifts.HelperBooking
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -13,12 +12,13 @@ import kotlinx.serialization.encoding.Encoder
 
 @Serializable(with = SalaryBooking.Serializer::class)
 sealed interface SalaryBooking {
+    // TODO - do we even have the distinction of a vacancy any more? Also what is the logic for unknown helper?
     private typealias HelperResolver = suspend (String)-> HelperId
 
     @Serializable
     data class Helper(val helper: String) : SalaryBooking {
-        override suspend fun asSalaryBooking(resolver: HelperResolver): Sb {
-            return Sb.Helper(resolver(helper))
+        override suspend fun asHelperBooking(resolver: HelperResolver): HelperBooking {
+            return HelperBooking.Booked(resolver(helper))
         }
 
         override suspend fun asExpectedHelperBooking(byHelper: HelperResolver, byShift: HelperId): HelperBooking {
@@ -30,8 +30,8 @@ sealed interface SalaryBooking {
 
     @Serializable
     data class Unknown(val helper: String) : SalaryBooking {
-        override suspend fun asSalaryBooking(resolver: HelperResolver): Sb {
-            return Sb.UnknownHelper(resolver(helper))
+        override suspend fun asHelperBooking(resolver: HelperResolver): HelperBooking {
+            return HelperBooking.Booked(resolver(helper))
         }
 
         override suspend fun asExpectedHelperBooking(byHelper: HelperResolver, byShift: HelperId): HelperBooking {
@@ -43,7 +43,7 @@ sealed interface SalaryBooking {
 
     @Serializable
     object Vacancy : SalaryBooking  {
-        override suspend fun asSalaryBooking(resolver: HelperResolver) = Sb.Vacancy
+        override suspend fun asHelperBooking(resolver: HelperResolver) = HelperBooking.Vacancy
 
         override suspend fun asExpectedHelperBooking(byHelper: HelperResolver, byShift: HelperId): HelperBooking {
             return HelperBooking.Booked(byShift)
@@ -54,14 +54,14 @@ sealed interface SalaryBooking {
 
     @Serializable
     object NotBooked : SalaryBooking {
-        override suspend fun asSalaryBooking(resolver: HelperResolver) =  Sb.NoBooking
+        override suspend fun asHelperBooking(resolver: HelperResolver) = HelperBooking.NoBooking
 
         override suspend fun asExpectedHelperBooking(byHelper: HelperResolver, byShift: HelperId) = HelperBooking.NoBooking
 
         override fun helperShortName() = null
     }
 
-    suspend fun asSalaryBooking(resolver: HelperResolver): Sb
+    suspend fun asHelperBooking(resolver: HelperResolver): HelperBooking
     suspend fun asExpectedHelperBooking(byHelper: HelperResolver, byShift: HelperId): HelperBooking
     fun helperShortName(): String?
 

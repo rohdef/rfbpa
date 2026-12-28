@@ -1,9 +1,6 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.helpers
 
-import dk.rohdef.helperplanning.generateUuid
-import kotlin.uuid.ExperimentalUuidApi
+import app.softwork.uuid.generateUuid
 import kotlin.uuid.Uuid
 
 object HelperTestData {

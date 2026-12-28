@@ -4,26 +4,26 @@ import arrow.core.Either
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
+import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import io.github.oshai.kotlinlogging.KotlinLogging
 
-class LoggingSalarySystemRepository(
-    private val salarySystemRepository: SalarySystemRepository,
-) : SalarySystemRepository by salarySystemRepository {
+class LoggingSalarySystemRepository<Wrapped: SalarySystemRepository<Wrapped, Cred>, Cred: SalarySystemRepository.Credentials<Wrapped>>(
+    private val salarySystemRepository: SalarySystemRepository<Wrapped, Cred>,
+) : SalarySystemRepository<Wrapped, Cred> by salarySystemRepository {
     private val log = KotlinLogging.logger {}
 
     override suspend fun bookShift(
         subject: RfbpaPrincipal.Subject,
-        shiftId: ShiftId,
+        shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> {
-        log.debug { "Booking shift $shiftId to helper ${helperId}" }
-        return salarySystemRepository.bookShift(subject, shiftId, helperId)
+        log.debug { "Booking shift ${shift.shiftId} to helper ${helperId}" }
+        return salarySystemRepository.bookShift(subject, shift, helperId)
     }
 
     override suspend fun unbookShift(
@@ -46,7 +46,7 @@ class LoggingSalarySystemRepository(
         subject: RfbpaPrincipal.Subject,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
-    ): Either<ShiftsError, SalaryShift> {
+    ): Either<ShiftsError, Shift> {
         log.debug { "Creating shift: ${start.week} ${start.dayOfWeek} ${start.time} -- ${end.time}" }
         val shift = salarySystemRepository.createShift(subject, start, end)
 

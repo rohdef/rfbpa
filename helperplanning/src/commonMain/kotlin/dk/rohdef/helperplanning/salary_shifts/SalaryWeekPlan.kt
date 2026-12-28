@@ -1,18 +1,19 @@
 package dk.rohdef.helperplanning.salary_shifts
 
+import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.rfweeks.YearWeek
 import kotlinx.datetime.DayOfWeek
 
 data class SalaryWeekPlan(
     val week: YearWeek,
 
-    val monday: List<SalaryShift>,
-    val tuesday: List<SalaryShift>,
-    val wednesday: List<SalaryShift>,
-    val thursday: List<SalaryShift>,
-    val friday: List<SalaryShift>,
-    val saturday: List<SalaryShift>,
-    val sunday: List<SalaryShift>,
+    val monday: List<Shift>,
+    val tuesday: List<Shift>,
+    val wednesday: List<Shift>,
+    val thursday: List<Shift>,
+    val friday: List<Shift>,
+    val saturday: List<Shift>,
+    val sunday: List<Shift>,
 ) {
     val allDays = listOf(
         monday,
@@ -39,7 +40,7 @@ data class SalaryWeekPlan(
             emptyList(),
         )
 
-        fun unsafeFromList(yearWeek: YearWeek, shifts: List<SalaryShift>): SalaryWeekPlan {
+        fun unsafeFromList(yearWeek: YearWeek, shifts: List<Shift>): SalaryWeekPlan {
             val shiftInWrongWeek = shifts.filter { it.start.yearWeek != yearWeek }
             if (shiftInWrongWeek.isNotEmpty()) { throw IllegalArgumentException("Shifts in wrong week nw allowed:\nweek expected $yearWeek\nbad shifts:$shiftInWrongWeek\nshifts given:$shifts") }
 

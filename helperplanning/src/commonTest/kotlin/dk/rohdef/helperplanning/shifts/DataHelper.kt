@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
 import arrow.core.Either
@@ -12,7 +10,6 @@ import dk.rohdef.helperplanning.TestWeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.shifts.yaml.Shifties
 import dk.rohdef.helperplanning.shifts.yaml.SynchronizationState
-import kotlin.uuid.ExperimentalUuidApi
 
 class DataHelper private constructor(
     val shifties: Shifties,

@@ -1,17 +1,20 @@
 package dk.rohdef.axpclient.parsing
 
 import arrow.core.*
+import com.fleeksoft.ksoup.nodes.Element
 import dk.rohdef.axpclient.AxpBookingId
 import dk.rohdef.axpclient.helper.AxpHelperBooking
 import dk.rohdef.axpclient.helper.AxpIllnessBooking
 import dk.rohdef.axpclient.helper.HelperNumber
 import dk.rohdef.axpclient.shift.AxpIllnessShift
 import dk.rohdef.axpclient.shift.AxpShift
-import dk.rohdef.rfsimplejs.JavaScriptParser
-import dk.rohdef.rfsimplejs.ast.*
+import dk.rohdef.rfsimplejs.ast2.Program
+import dk.rohdef.rfsimplejs.ast2.statement.FunctionCall
+import dk.rohdef.rfsimplejs.ast2.statement.Identifier
+import dk.rohdef.rfsimplejs.ast2.statement.literals.StringLiteral
+import dk.rohdef.rfsimplejs.grammar.JavaScriptParser
 import io.ktor.http.*
 import kotlinx.datetime.LocalDateTime
-import org.jsoup.nodes.Element
 
 internal class ShiftParser {
     private val jsParser = JavaScriptParser()
@@ -21,14 +24,16 @@ internal class ShiftParser {
         val mouseover = element.attr("onmouseover")
 
         val windowOpenParameter = onclick
-        val functionCalls = jsParser.parse(mouseover)
+        val functionCalls = (jsParser.parse(mouseover) as Program)
             .functionCalls()
         val tooltipParameter = functionCalls
-            .first { it.name == Name("toolTip") }
-            .parameters as Text
+            .first { it.callee == Identifier("toolTip") }
+            .parameters
+            .filterIsInstance<StringLiteral>()
+            .first()
 
         val windowOpenUrl = Url(windowOpenParameter)
-        val tooltipShiftData = parseTooltip(tooltipParameter.text)
+        val tooltipShiftData = parseTooltip(tooltipParameter.value)
 
         windowOpenUrl.parameters.get("booking")
         val axpBookingId = windowOpenUrl
@@ -56,17 +61,21 @@ internal class ShiftParser {
         val onclick = element.attr("onclick")
         val mouseover = element.attr("onmouseover")
 
-        val windowOpenParameter = jsParser.parse(onclick)
+        val windowOpenParameter = (jsParser.parse(onclick) as Program)
             .functionCalls()
-            .first { it.name == Name("windowopen") }
-            .parameters as Text
-        val tooltipParameter = jsParser.parse(mouseover)
+            .first { it.callee == Identifier("windowopen") }
+            .parameters
+            .filterIsInstance<StringLiteral>()
+            .first()
+        val tooltipParameter = (jsParser.parse(mouseover) as Program)
             .functionCalls()
-            .first { it.name == Name("toolTip") }
-            .parameters as Text
+            .first { it.callee == Identifier("toolTip") }
+            .parameters
+            .filterIsInstance<StringLiteral>()
+            .first()
 
-        val windowOpenUrl = Url(windowOpenParameter.text)
-        val tooltipShiftData = parseTooltip(tooltipParameter.text)
+        val windowOpenUrl = Url(windowOpenParameter.value)
+        val tooltipShiftData = parseTooltip(tooltipParameter.value)
 
         val helperBooking = tooltipShiftData.getValue(AxpField.HELPER_ID).map {
             when (it) {
@@ -99,14 +108,8 @@ internal class ShiftParser {
     }
 }
 
-private fun Expression.expressions() =
-    when (this) {
-        is Expressions -> this.expressions
-        else -> TODO("Handle errors/unexpected types")
-    }
-
-private fun Expression.functionCalls() =
-    this.expressions()
+private fun Program.functionCalls() =
+    this.body
         .filterIsInstance<FunctionCall>()
 
 private fun parseTooltip(tooltip: String): Map<AxpField, Option<String>> {

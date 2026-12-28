@@ -12,21 +12,20 @@ configureCommon()
 kotest()
 kotlin {
     sourceSets {
-        val commonMain by getting {
-            dependencies {
-                implementation(project(":rfweeks"))
+        commonMain.dependencies {
+            implementation(project(":rfweeks"))
 
-                implementation(libs.bundles.kotlinxSerializationJson)
-            }
+            implementation(libs.bundles.kotlinxSerializationJson)
         }
-        val commonTest by getting {
-            dependencies {
-                implementation(libs.kotlinxSerializationYaml)
-                implementation(libs.bundles.kotest)
-            }
+        commonTest.dependencies {
+            implementation(libs.kotlinxSerializationYaml)
+            implementation(libs.bundles.kotest)
+
+            // TODO convert to kotlin UUID when there is a solution for V5 (or V3 UUIDs)
+            implementation("app.softwork:kotlinx-uuid-core:0.1.7")
         }
 
-        val jvmMain by getting
-        val jvmTest by getting
+        jvmMain.dependencies {}
+        jvmTest.dependencies {}
     }
 }

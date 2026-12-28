@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.rfbpa.web.shifts
 
 import dk.rohdef.helperplanning.helpers.Helper
@@ -9,7 +7,6 @@ import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -27,6 +24,7 @@ data class ShiftOut(
             val booking = when (helperBooking) {
                 HelperBooking.NoBooking -> HelperBookingOut.NoBooking
                 is HelperBooking.Booked -> HelperBookingOut.Booking.from(helpers.getValue(helperBooking.helper))
+                HelperBooking.Vacancy -> TODO("Needs to be updated after change in salary shift")
             }
 
             return ShiftOut(

@@ -1,8 +1,9 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning.shifts
 
-import arrow.core.*
+import arrow.core.Either
+import arrow.core.NonEmptyList
+import arrow.core.mapOrAccumulate
+import arrow.core.nonEmptyListOf
 import arrow.core.raise.Raise
 import arrow.core.raise.either
 import arrow.core.raise.ensure
@@ -13,15 +14,12 @@ import dk.rohdef.helperplanning.ShiftRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.helpers.HelpersRepository
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 class WeekPlanServiceImplementation(
-    private val salarySystem: SalarySystemRepository,
+    private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val helpersRepository: HelpersRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,
@@ -66,10 +64,6 @@ class WeekPlanServiceImplementation(
                 .bind()
 
             salaryWeekPlan.allShifts
-                .map {
-                    it.toShift(principal.subject)
-                        .mapLeft { TODO() }.bind()
-                }
                 .mapOrAccumulate { shiftRepository.createOrUpdate(principal.subject, it).bind() }
                 .mapLeft { SynchronizationError.CouldNotSynchronizeWeek(yearWeek) }
                 .bind()
@@ -79,29 +73,6 @@ class WeekPlanServiceImplementation(
                 .mapLeft { SynchronizationError.CouldNotSynchronizeWeek(yearWeek) }
                 .bind()
         }
-    }
-
-    private suspend fun SalaryShift.toShift(subject: RfbpaPrincipal.Subject): Either<Unit, Shift> = either {
-        val existingBooking: suspend () -> Either<Unit, HelperId> = {
-            shiftRepository.findBooking(subject, shiftId)
-                .fold({
-                    when (it) {
-                        ShiftsError.NotAuthorized -> Unit.left()
-                        is ShiftsError.ShiftNotFound -> helpersRepository.create(
-                            dk.rohdef.helperplanning.helpers.Helper(
-                                HelperId.generateId(),
-                                "Vacancy",
-                                Uuid.random().toHexString(),
-                            )
-                        )
-                            .map { it.id }
-                            .mapLeft { }
-                    }
-                })
-                { it.right() }
-        }
-
-        toShift(existingBooking).bind()
     }
 
     override suspend fun createShift(
@@ -127,12 +98,12 @@ class WeekPlanServiceImplementation(
         }
 
         val shift = salarySystem.createShift(principal.subject, start, end)
-            .mapLeft { WeekPlanServiceError.CannotCommunicateWithShiftsRepository }.bind()
-            .toShift(principal.subject)
-            .mapLeft { TODO() }.bind()
+            .mapLeft { WeekPlanServiceError.CannotCommunicateWithShiftsRepository }
+            .bind()
 
         shiftRepository.createOrUpdate(principal.subject, shift)
-            .mapLeft { WeekPlanServiceError.CannotCommunicateWithShiftsRepository }.bind()
+            .mapLeft { WeekPlanServiceError.CannotCommunicateWithShiftsRepository }
+            .bind()
 
         shift
     }
@@ -158,14 +129,16 @@ class WeekPlanServiceImplementation(
 
     override suspend fun bookHelper(
         principal: RfbpaPrincipal,
-        shiftId: ShiftId,
+        shift: Shift,
         helperId: HelperId
     ): Either<WeekPlanServiceError, Unit> = either {
         // TODO: 27/10/2024 rohdef - ... dealing with synchronization
         // TODO: 27/10/2024 rohdef - deal with principal
         // TODO: 27/10/2024 rohdef - deal with errors
 
-        salarySystem.bookShift(principal.subject, shiftId, helperId)
+        val shiftId = shift.shiftId
+
+        salarySystem.bookShift(principal.subject, shift, helperId)
             .mapLeft { TODO() }.bind()
         shiftRepository.changeBooking(principal.subject, shiftId, HelperBooking.Booked(helperId))
             .mapLeft { TODO() }.bind()

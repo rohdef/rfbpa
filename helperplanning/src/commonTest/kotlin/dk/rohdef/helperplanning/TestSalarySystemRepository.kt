@@ -1,18 +1,16 @@
-@file:OptIn(ExperimentalUuidApi::class)
-
 package dk.rohdef.helperplanning
 
+import app.softwork.uuid.generateUuid
 import arrow.core.Either
 import arrow.core.raise.either
-import dk.rohdef.helperplanning.salary_shifts.SalaryBooking
-import dk.rohdef.helperplanning.salary_shifts.SalaryShift
 import dk.rohdef.helperplanning.salary_shifts.SalaryWeekPlan
+import dk.rohdef.helperplanning.shifts.HelperBooking
+import dk.rohdef.helperplanning.shifts.Shift
 import dk.rohdef.helperplanning.shifts.ShiftId
 import dk.rohdef.helperplanning.shifts.ShiftsError
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDay
 import dk.rohdef.rfweeks.YearWeekDayAtTime
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 typealias SalaryShiftsErrorRunner = (yearWeek: YearWeek) -> Either<ShiftsError, Unit>
@@ -21,7 +19,7 @@ typealias CreateSalaryShiftErrorRunner = (start: YearWeekDayAtTime, end: YearWee
 class TestSalarySystemRepository(
     val memoryWeekPlanRepository: MemorySalarySystemRepository = MemorySalarySystemRepository(),
     var idGenerator: IdGenerator = IdGenerator.Default
-) : SalarySystemRepository by memoryWeekPlanRepository {
+) : SalarySystemRepository<MemorySalarySystemRepository, MemorySalarySystemRepository.MemorySalarySystemCredentials> by memoryWeekPlanRepository {
     interface IdGenerator {
         fun generate(vararg seeds: Any): ShiftId
 
@@ -58,15 +56,15 @@ class TestSalarySystemRepository(
         _createShiftErrorRunners.clear()
     }
 
-    internal val shifts: Map<ShiftId, SalaryShift>
+    internal val shifts: Map<ShiftId, Shift>
         get() = memoryWeekPlanRepository.shifts
-    internal val shiftList: List<SalaryShift>
+    internal val shiftList: List<Shift>
         get() = shifts.values.toList()
-    internal val sortedByStartShifts: List<SalaryShift>
+    internal val sortedByStartShifts: List<Shift>
         // TODO: 08/06/2024 rohdef - remove date conversion when implmenting comprable #4
         get() = shiftList.sortedBy { it.start.localDateTime }
 
-    fun addShift(subject: RfbpaPrincipal.Subject, shift: SalaryShift) {
+    fun addShift(subject: RfbpaPrincipal.Subject, shift: Shift) {
         memoryWeekPlanRepository._shifts.letValue(subject) {
             it + (shift.shiftId to shift)
         }
@@ -88,7 +86,14 @@ class TestSalarySystemRepository(
         _createShiftErrorRunners.map { it(start, end).bind() }
         memoryWeekPlanRepository._shifts[subject] = memoryWeekPlanRepository._shifts.getValue(subject)
         val shiftId = idGenerator.generate(start, end)
-        SalaryShift(SalaryBooking.NoBooking, shiftId, start, end)
+        Shift.createUnsafe(
+            HelperBooking.NoBooking,
+            shiftId,
+            start,
+            end,
+            listOf(),
+            listOf(),
+        )
             .also { shift -> memoryWeekPlanRepository._shifts.letValue(subject) { it + (shiftId to shift) } }
     }
 
@@ -102,12 +107,12 @@ class TestSalarySystemRepository(
     internal fun shiftListOnDay(yearWeekDay: YearWeekDay) =
         shiftList.filter { it.start.yearWeekDay == yearWeekDay }
 
-    internal fun helpersOnDay(yearWeekDay: YearWeekDay): List<SalaryBooking> {
+    internal fun helpersOnDay(yearWeekDay: YearWeekDay): List<HelperBooking> {
         return shiftsOnDay(yearWeekDay).values
             .map { it.helperBooking }
     }
 
-    internal fun shiftsOnDay(yearWeekDay: YearWeekDay): Map<ShiftId, SalaryShift> {
+    internal fun shiftsOnDay(yearWeekDay: YearWeekDay): Map<ShiftId, Shift> {
         return shifts.filter { it.value.start.yearWeekDay == yearWeekDay }
     }
 

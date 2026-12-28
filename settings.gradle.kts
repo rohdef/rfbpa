@@ -6,6 +6,6 @@ include(
     "helperplanning",
 
     "axpclient",
-    "rfsimplejs",
+    "mithfclient",
     "rfweeks",
 )

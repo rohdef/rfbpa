@@ -3,6 +3,8 @@ package dk.rohdef.rfbpa.web.persistance
 import dk.rohdef.rfbpa.web.calendar.CalendarTable
 import dk.rohdef.rfbpa.web.persistance.axp.ShiftReferenceTable
 import dk.rohdef.rfbpa.web.persistance.helpers.HelpersTable
+import dk.rohdef.rfbpa.web.persistance.mithf.MithfHelperReferenceTable
+import dk.rohdef.rfbpa.web.persistance.mithf.MithfShiftReferenceTable
 import dk.rohdef.rfbpa.web.persistance.shifts.ReferencesTable
 import dk.rohdef.rfbpa.web.persistance.shifts.RegistrationsTable
 import dk.rohdef.rfbpa.web.persistance.shifts.ShiftBookingsTable
@@ -20,6 +22,8 @@ object TestDatabaseConnection {
 
     fun init() = transaction {
         SchemaUtils.drop(
+            MithfHelperReferenceTable,
+            MithfShiftReferenceTable,
             ShiftReferenceTable,
             CalendarTable,
             HelpersTable,
@@ -30,6 +34,8 @@ object TestDatabaseConnection {
         )
 
         SchemaUtils.create(
+            MithfHelperReferenceTable,
+            MithfShiftReferenceTable,
             ShiftReferenceTable,
             CalendarTable,
             HelpersTable,
