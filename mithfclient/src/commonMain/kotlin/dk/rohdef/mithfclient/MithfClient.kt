@@ -30,7 +30,6 @@ class MithfClient(
     private val log = KotlinLogging.logger { }
     private val urls = Urls(
         configuration.mithf,
-        configuration.timeZone,
     )
     private val sessionName = "drift_bsess"
 
@@ -62,10 +61,7 @@ class MithfClient(
                 append("tema", "lys")
                 append("billet", mithfShiftPlanTicket.value)
             },
-        ) {
-            header(HttpHeaders.Accept, "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7")
-            header(HttpHeaders.AcceptLanguage, "en-GB,en-US;q=0.9,en;q=0.8")
-        }
+        )
 
         log.info { "Login: ${response.status}" }
         val session = response.headers.getAll(HttpHeaders.SetCookie)
@@ -77,17 +73,17 @@ class MithfClient(
     }
 
     suspend fun shiftPlanToken(session: MithfSession): Either<Unit, ShiftPlanToken> = either {
-        log.info { "Logging in with: $session" }
+        log.info { "Getting shift plan token for: $session" }
 
         val loginResult = client.get(
             urls.shiftPlan,
         ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
         log.info { "Status: ${loginResult.status}" }
-        val page = client.get(urls.shiftPlan)
 
-        val response = page.bodyAsText()
+        val response = loginResult.bodyAsText()
         val shiftPlanToken = parser.parseShiftplanToken(response)
+            .mapLeft { log.error { it } }
             .bind()
 
         ShiftPlanToken(shiftPlanToken)
@@ -108,7 +104,7 @@ class MithfClient(
         return MithfShiftPlanTicket(body.ticket)
     }
 
-    suspend fun plan(shiftPlanToken: ShiftPlanToken, session: MithfSession): Either<ErrorResponse, PlanResponse> = either {
+    suspend fun plan(shiftPlanToken: ShiftPlanToken, session: MithfSession): Either<PlanError, PlanResponse> = either {
         val response = client.submitForm(
             urls.shiftApi,
             parameters {
@@ -116,14 +112,21 @@ class MithfClient(
                 append("tok", shiftPlanToken.value)
                 append("fra", "2026-11-30")
                 append("til", "2027-01-01")
+                append("vfra", "2026-11-30")
+                append("vtil", "2027-01-01")
             },
         ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
         log.info { "Plan response: ${response.status}" }
         when (val body = response.body<PlanResult>()) {
             is PlanResponse -> body
-            is ErrorResponse -> raise(body)
+            is ErrorResponse -> raise(body.toPlanError())
         }
+    }
+
+    private fun ErrorResponse.toPlanError(): PlanError = when (message) {
+        "log ind" -> PlanError.NotAuthenticated
+        else -> PlanError.Unknown(message)
     }
 
     suspend fun createShift(

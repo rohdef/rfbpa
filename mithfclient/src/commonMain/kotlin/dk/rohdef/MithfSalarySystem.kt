@@ -46,6 +46,7 @@ class MithfSalarySystem(
     private suspend fun ensureLoggedIn(
         subject: RfbpaPrincipal.Subject,
     ): Either<Unit, Pair<MithfSession, ShiftPlanToken>> = either {
+        log.info { "Ensuring logged in for $subject" }
         val userToken = authenticationRepository.getUserToken(subject)
             .handleErrorWith {
                 val credentials = authenticationRepository.getCredentials(subject).bind()
@@ -61,6 +62,7 @@ class MithfSalarySystem(
 
         val shiftPlanToken = authenticationRepository.getShiftPlanToken(subject)
             .handleErrorWith {
+                log.info { "Shift plan token not found for $subject, fetching new one" }
                 mithfClient.shiftPlanToken(session)
             }
             .bind()
@@ -76,7 +78,7 @@ class MithfSalarySystem(
         val (session, shiftPlanToken) = ensureLoggedIn(subject).bind()
 
         val plan = mithfClient.plan(shiftPlanToken, session)
-            .mapLeft { }
+            .mapLeft { log.error { "$it" } }
             .bind()
 
         plan.helpers
