@@ -104,16 +104,17 @@ class MithfClient(
         return MithfShiftPlanTicket(body.ticket)
     }
 
-    suspend fun plan(shiftPlanToken: ShiftPlanToken, session: MithfSession): Either<PlanError, PlanResponse> = either {
+    suspend fun plan(
+        shiftPlanToken: ShiftPlanToken,
+        session: MithfSession
+    ): Either<PlanError, PlanResponse> = either {
         val response = client.submitForm(
-            urls.shiftApi,
+            urls.shiftPlan,
             parameters {
                 append("a", "plan")
                 append("tok", shiftPlanToken.value)
                 append("fra", "2026-11-30")
                 append("til", "2027-01-01")
-                append("vfra", "2026-11-30")
-                append("vtil", "2027-01-01")
             },
         ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
@@ -127,6 +128,30 @@ class MithfClient(
     private fun ErrorResponse.toPlanError(): PlanError = when (message) {
         "log ind" -> PlanError.NotAuthenticated
         else -> PlanError.Unknown(message)
+    }
+
+    suspend fun helpers(
+        shiftPlanToken: ShiftPlanToken,
+        session: MithfSession,
+    ): Either<HelpersError, HelpersResponse> = either {
+        val response = client.submitForm(
+            urls.shiftPlanApi,
+            parameters {
+                append("a", "hjaelperliste")
+                append("csrf", shiftPlanToken.value)
+            },
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
+
+        log.info { "Helpers response: ${response.status}" }
+        when (val body = response.body<HelpersResult>()) {
+            is HelpersResponse -> body
+            is ErrorResponse -> raise(body.toHelpersError())
+        }
+    }
+
+    private fun ErrorResponse.toHelpersError(): HelpersError = when (message) {
+        "log ind" -> HelpersError.NotAuthenticated
+        else -> HelpersError.Unknown(message)
     }
 
     suspend fun createShift(

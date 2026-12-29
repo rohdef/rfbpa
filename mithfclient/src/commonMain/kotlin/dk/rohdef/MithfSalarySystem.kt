@@ -20,7 +20,7 @@ import dk.rohdef.mithfclient.authentication.AuthenticationRepository
 import dk.rohdef.mithfclient.authentication.Credentials
 import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
-import dk.rohdef.mithfclient.dto.response.PlanResponse
+import dk.rohdef.mithfclient.dto.response.HelpersResponse
 import dk.rohdef.mithfclient.helper.HelperIdMapping
 import dk.rohdef.mithfclient.helper.HelperReferences
 import dk.rohdef.mithfclient.shift.MithfShiftId
@@ -75,21 +75,20 @@ class MithfSalarySystem(
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
         log.info { "Fetching salary helpers" }
-        val (session, shiftPlanToken) = ensureLoggedIn(subject).bind()
+        val [session, shiftPlanToken] = ensureLoggedIn(subject).bind()
 
-        val plan = mithfClient.plan(shiftPlanToken, session)
+        val helpers = mithfClient.helpers(shiftPlanToken, session)
             .mapLeft { log.error { "$it" } }
             .bind()
 
-        plan.helpers
-            .groups
+        helpers.groups
             .flatMap { it.helpers }
             .map { it.toSalaryHelper().bind() }
     }
 
 
 
-    internal suspend fun PlanResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
+    internal suspend fun HelpersResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
         val helperId = helperReferences.helperByMithfHelperId(mithfHelperId)
             .map { it.helperId }
             .getOrElse {
@@ -104,7 +103,7 @@ class MithfSalarySystem(
         shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
-        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+        val [session, shiftPlanToken] = ensureLoggedIn(subject)
             .mapLeft { TODO("Represent missing credentials as a booking error") }
             .bind()
 
@@ -117,7 +116,7 @@ class MithfSalarySystem(
             .mapLeft { SalarySystemRepository.BookingError.HelperNotFound(helperId) }
             .bind()
 
-        mithfClient.bookShift(
+        val shiftIdBooked = mithfClient.bookShift(
             shiftPlanToken,
             shiftReference,
             shift.start,
@@ -126,6 +125,7 @@ class MithfSalarySystem(
         )
             .mapLeft { TODO("$it") }
             .bind()
+        log.info { "Mithf confirmed booking for shift $shiftIdBooked" }
     }
 
     override suspend fun reportIllness(
@@ -158,7 +158,7 @@ class MithfSalarySystem(
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime
     ): Either<ShiftsError, Shift> = either {
-        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+        val [session, shiftPlanToken] = ensureLoggedIn(subject)
             .mapLeft { ShiftsError.NotAuthorized }
             .bind()
 

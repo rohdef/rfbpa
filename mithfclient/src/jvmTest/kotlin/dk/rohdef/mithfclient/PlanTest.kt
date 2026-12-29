@@ -28,9 +28,9 @@ class PlanTest : FunSpec({
     }
 
     test("plan decodes a successful response") {
-        val result = planFor("""{"ok":true,"hjlist":{"grupper":[]}}""")
+        val result = planFor("""{"ok":true,"ret":true}""")
 
-        result shouldBeRight PlanResponse(PlanResponse.HelperDetailResponse(emptyList()))
+        result shouldBeRight PlanResponse(true)
     }
 
     test("plan returns an error response even when HTTP status is successful") {

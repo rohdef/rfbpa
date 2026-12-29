@@ -17,12 +17,12 @@ fun Module.mithf() {
     single<HttpClient> {
         HttpClient(OkHttp) {
             followRedirects = false
-//        install(Logging) {
-//            level = LogLevel.ALL
-//        }
-//        install(KtorToCurl) {
-//            logger = CurlLogger.console()
-//        }
+//            install(Logging) {
+//                level = LogLevel.HEADERS
+//            }
+//            install(KtorToCurl) {
+//                logger = CurlLogger.console()
+//            }
 
             install(DefaultRequest) {
             }
