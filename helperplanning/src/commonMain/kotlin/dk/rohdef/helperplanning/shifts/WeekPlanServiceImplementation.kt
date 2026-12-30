@@ -14,6 +14,7 @@ import dk.rohdef.helperplanning.ShiftRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
 import dk.rohdef.helperplanning.helpers.HelpersRepository
+import dk.rohdef.helperplanning.shifts.WeekPlanServiceError.*
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
@@ -166,15 +167,16 @@ class WeekPlanServiceImplementation(
 
     private fun ShiftsError.toServiceError(): WeekPlanServiceError {
         return when (this) {
-            ShiftsError.NotAuthorized -> WeekPlanServiceError.CannotCommunicateWithShiftsRepository
-            is ShiftsError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInShiftSystem(shiftId)
+            ShiftsError.NotAuthorized -> CannotCommunicateWithShiftsRepository
+            is ShiftsError.ShiftNotFound -> ShiftMissingInShiftSystem(shiftId)
+            is ShiftsError.Unknown -> Unknown(message)
         }
     }
 
     private fun SynchronizationError.toServiceError(): WeekPlanServiceError {
         return when (this) {
-            is SynchronizationError.CouldNotSynchronizeWeek -> WeekPlanServiceError.AccessDeniedToSalarySystem
-            is SynchronizationError.InsufficientPermissions -> WeekPlanServiceError.InsufficientPermissions(
+            is SynchronizationError.CouldNotSynchronizeWeek -> AccessDeniedToSalarySystem
+            is SynchronizationError.InsufficientPermissions -> InsufficientPermissions(
                 principal,
                 expectedRole,
             )

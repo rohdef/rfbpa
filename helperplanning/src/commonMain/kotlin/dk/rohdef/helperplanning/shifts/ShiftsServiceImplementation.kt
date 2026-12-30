@@ -9,13 +9,17 @@ import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.ShiftRepository
 import dk.rohdef.helperplanning.WeekSynchronizationRepository
 import dk.rohdef.helperplanning.helpers.HelperId
+import dk.rohdef.helperplanning.shifts.WeekPlanServiceError.*
 import dk.rohdef.rfweeks.YearWeekDayAtTime
+import io.github.oshai.kotlinlogging.KotlinLogging
 
 class ShiftsServiceImplementation(
     private val salarySystem: SalarySystemRepository<*, *>,
     private val shiftRepository: ShiftRepository,
     private val weekSynchronizationRepository: WeekSynchronizationRepository,
 ) : ShiftsService {
+    private val log = KotlinLogging.logger {}
+
     override suspend fun shiftById(
         principal: RfbpaPrincipal,
         shiftId: ShiftId
@@ -39,11 +43,17 @@ class ShiftsServiceImplementation(
         booking: HelperBooking
     ): Either<WeekPlanServiceError, Shift> = either {
         val salarayShift = salarySystem.createShift(principal.subject, start, end)
-            .mapLeft { TODO("Could not book $start -- $end to $booking") }
+            .mapLeft {
+                log.error { "Could not create shift $start -- $end for $booking. $it" }
+                it.toWeekPlanServiceError()
+            }
             .bind()
         if (booking is HelperBooking.Booked) {
             salarySystem.bookShift(principal.subject, salarayShift, booking.helper)
-                .mapLeft { TODO("Could not book helper (${booking.helper}) for shift ${salarayShift.shiftId}") }
+                .mapLeft {
+                    log.error { ("Could not book helper (${booking.helper}) for shift ${salarayShift.shiftId}") }
+                    it.toWeekPlanServiceError()
+                }
                 .bind()
         }
         val shift = Shift.create(
@@ -53,11 +63,28 @@ class ShiftsServiceImplementation(
             end,
             listOf(),
             listOf(),
-        ).mapLeft { TODO() }.bind()
+        ).mapLeft {
+            log.error { "Could not create shift instance with: $booking. $it" }
+            it.toServiceError()
+        }.bind()
 
         shiftRepository.createOrUpdate(principal.subject, shift)
-            .mapLeft { TODO() }
+            .mapLeft {
+                log.error { "Could not update shift database with: $shift. $it" }
+                it.toWeekPlanServiceError()
+            }
             .bind()
+    }
+
+    private fun ShiftsError.toWeekPlanServiceError(): WeekPlanServiceError = when (this) {
+        ShiftsError.NotAuthorized -> AccessDeniedToSalarySystem
+        is ShiftsError.ShiftNotFound -> ShiftMissingInShiftSystem(this.shiftId)
+        is ShiftsError.Unknown -> Unknown(message)
+    }
+
+    private fun SalarySystemRepository.BookingError.toWeekPlanServiceError() = when(this) {
+        is SalarySystemRepository.BookingError.HelperNotFound -> WeekPlanServiceError.HelperNotFound(this.helperId)
+        is SalarySystemRepository.BookingError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInSalarySystem(this.shiftId)
     }
 
     override suspend fun bookShift(
@@ -161,12 +188,13 @@ class ShiftsServiceImplementation(
     }
 
     private fun ShiftsError.toServiceError(): WeekPlanServiceError = when (this) {
-        ShiftsError.NotAuthorized -> WeekPlanServiceError.CannotCommunicateWithShiftsRepository
-        is ShiftsError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInShiftSystem(shiftId)
+        ShiftsError.NotAuthorized -> CannotCommunicateWithShiftsRepository
+        is ShiftsError.ShiftNotFound -> ShiftMissingInShiftSystem(shiftId)
+        is ShiftsError.Unknown -> Unknown(message)
     }
 
     private fun SalarySystemRepository.RegisterIllnessError.toServiceError(): WeekPlanServiceError = when (this) {
-        is SalarySystemRepository.RegisterIllnessError.ShiftNotFound -> WeekPlanServiceError.ShiftMissingInSalarySystem(
+        is SalarySystemRepository.RegisterIllnessError.ShiftNotFound -> ShiftMissingInSalarySystem(
             this.shiftId
         )
     }

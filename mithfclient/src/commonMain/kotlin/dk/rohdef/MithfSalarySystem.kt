@@ -163,12 +163,14 @@ class MithfSalarySystem(
             .bind()
 
         log.info { "Creating shift $start to $end" }
-        mithfClient.createShift(shiftPlanToken, start, end, session)
+        mithfClient.createShift(
+            session,
+            shiftPlanToken,
+            start, end,
+        )
             .mapLeft {
-                when (it) {
-                    is CreateShiftError.InvalidToken -> ShiftsError.NotAuthorized
-                    is CreateShiftError.Unknown -> TODO()
-                }
+                log.error { "Could not create shift $start to $end. $it" }
+                it.toShiftsError()
             }
             .flatMap { response ->
                 Shift.create(
@@ -179,16 +181,23 @@ class MithfSalarySystem(
                     listOf(),
                     listOf(),
                 )
-            }
-            .mapLeft {
-                when (it) {
-                    Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
-                    Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
-                    is Shift.ShiftError.StartAfterEnd -> TODO()
-                    else -> TODO()
+                .mapLeft {
+                    log.error { "Could not create shift $start to $end. $it" }
+                    it.toShiftsError()
                 }
             }
             .bind()
+    }
+
+    private fun Shift.ShiftError.toShiftsError() = when (this) {
+        Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
+        Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
+        is Shift.ShiftError.StartAfterEnd -> ShiftsError.Unknown("Shift start after end - $this")
+    }
+
+    private fun CreateShiftError.toShiftsError() = when (this) {
+        is CreateShiftError.InvalidToken -> ShiftsError.NotAuthorized
+        is CreateShiftError.Unknown -> ShiftsError.Unknown(message)
     }
 
     internal suspend fun shiftIdFor(mithfShiftId: MithfShiftId): Either<Unit, ShiftId> = either {

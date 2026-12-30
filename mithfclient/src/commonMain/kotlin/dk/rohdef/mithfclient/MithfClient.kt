@@ -2,11 +2,7 @@ package dk.rohdef.mithfclient
 
 import arrow.core.Either
 import arrow.core.raise.either
-import dk.rohdef.mithfclient.authentication.Credentials
-import dk.rohdef.mithfclient.authentication.MithfSession
-import dk.rohdef.mithfclient.authentication.MithfShiftPlanTicket
-import dk.rohdef.mithfclient.authentication.ShiftPlanToken
-import dk.rohdef.mithfclient.authentication.UserToken
+import dk.rohdef.mithfclient.authentication.*
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.request.LoginRequest
 import dk.rohdef.mithfclient.dto.request.ShiftPlanTicketRequest
@@ -154,11 +150,33 @@ class MithfClient(
         else -> HelpersError.Unknown(message)
     }
 
+    suspend fun options(
+        session: MithfSession,
+        shiftPlanToken: ShiftPlanToken,
+    ): Either<Unit, OptionsResponse> = either {
+        val response = client.submitForm(
+            urls.shiftApi,
+            parameters {
+                append("a", "muligheder")
+                append("csrf", shiftPlanToken.value)
+                append("frisk", "1")
+            },
+        ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
+
+        when (val body = response.body<OptionsResult>()) {
+            is OptionsResponse -> body
+            is ErrorResponse -> {
+                log.error { body.message }
+                raise(Unit)
+            }
+        }
+    }
+
     suspend fun createShift(
+        session: MithfSession,
         shiftPlanToken: ShiftPlanToken,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
-        session: MithfSession,
     ): Either<CreateShiftError, CreateShiftResponse> = either {
         // TODO use well defined formatting
         val response = client.submitForm(
