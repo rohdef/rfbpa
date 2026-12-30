@@ -5,6 +5,7 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.handleErrorWith
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
@@ -67,6 +68,7 @@ class MithfSalarySystem(
             }
             .bind()
 
+        authenticationRepository.setSession(subject, session)
         authenticationRepository.setUserToken(subject, userToken)
         authenticationRepository.setShiftPlanToken(subject, shiftPlanToken)
 
@@ -77,7 +79,10 @@ class MithfSalarySystem(
         log.info { "Fetching salary helpers" }
         val [session, shiftPlanToken] = ensureLoggedIn(subject).bind()
 
-        val helpers = mithfClient.helpers(shiftPlanToken, session)
+        val helpers = mithfClient.helpers(
+            session,
+            shiftPlanToken,
+        )
             .mapLeft { log.error { "$it" } }
             .bind()
 
@@ -117,11 +122,11 @@ class MithfSalarySystem(
             .bind()
 
         val shiftIdBooked = mithfClient.bookShift(
+            session,
             shiftPlanToken,
             shiftReference,
             shift.start,
             helperReference.mithfHelperId,
-            session,
         )
             .mapLeft { TODO("$it") }
             .bind()
@@ -162,11 +167,26 @@ class MithfSalarySystem(
             .mapLeft { ShiftsError.NotAuthorized }
             .bind()
 
+        val options = mithfClient.options(session, shiftPlanToken)
+            .mapLeft { ShiftsError.Unknown("Could not retrieve shift options") }
+            .bind()
+            .options
+
+        ensure(options.customers.size == 1) {
+            ShiftsError.Unknown("Multiple customers found, only one expected")
+        }
+        if (options.grants.isEmpty()) {
+            TODO("Expected at least one grant")
+        }
+
         log.info { "Creating shift $start to $end" }
         mithfClient.createShift(
             session,
             shiftPlanToken,
-            start, end,
+            start,
+            end,
+            options.customers.single().id,
+            options.grants.last().id,
         )
             .mapLeft {
                 log.error { "Could not create shift $start to $end. $it" }

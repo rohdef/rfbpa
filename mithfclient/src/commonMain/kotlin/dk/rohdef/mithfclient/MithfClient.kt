@@ -69,7 +69,7 @@ class MithfClient(
     }
 
     suspend fun shiftPlanToken(session: MithfSession): Either<Unit, ShiftPlanToken> = either {
-        log.info { "Getting shift plan token for: $session" }
+        log.info { "Getting shift plan token" }
 
         val loginResult = client.get(
             urls.shiftPlan,
@@ -127,9 +127,11 @@ class MithfClient(
     }
 
     suspend fun helpers(
-        shiftPlanToken: ShiftPlanToken,
         session: MithfSession,
+        shiftPlanToken: ShiftPlanToken,
     ): Either<HelpersError, HelpersResponse> = either {
+        log.info { "Helpers request with session: $session" }
+        log.info { "Helpers request with token: $shiftPlanToken" }
         val response = client.submitForm(
             urls.shiftPlanApi,
             parameters {
@@ -154,12 +156,13 @@ class MithfClient(
         session: MithfSession,
         shiftPlanToken: ShiftPlanToken,
     ): Either<Unit, OptionsResponse> = either {
+        log.info { "Helpers request with session: $session" }
+        log.info { "Helpers request with token: $shiftPlanToken" }
         val response = client.submitForm(
-            urls.shiftApi,
+            urls.shiftPlanApi,
             parameters {
                 append("a", "muligheder")
                 append("csrf", shiftPlanToken.value)
-                append("frisk", "1")
             },
         ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
 
@@ -177,10 +180,12 @@ class MithfClient(
         shiftPlanToken: ShiftPlanToken,
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime,
+        customerId: CustomerId,
+        grantId: GrantId,
     ): Either<CreateShiftError, CreateShiftResponse> = either {
         // TODO use well defined formatting
         val response = client.submitForm(
-            urls.shiftApi,
+            urls.shiftPlanApi,
             parameters {
                 append("a", "opret")
                 append("csrf", shiftPlanToken.value)
@@ -189,9 +194,8 @@ class MithfClient(
                 append("slut", end.time.toString())
                 append("slutdato", end.date.toString())
 
-                // Might require call to "muligheder"
-                append("klient", "2408")
-                append("bevilling", "246")
+                append("klient", customerId.value)
+                append("bevilling", grantId.value)
                 append("antal", "1")
             },
         ) { header(HttpHeaders.Cookie, "$sessionName=${session.value}") }
@@ -213,14 +217,14 @@ class MithfClient(
     }
 
     suspend fun bookShift(
+        session: MithfSession,
         shiftPlanToken: ShiftPlanToken,
         mithfShiftId: MithfShiftId,
         start: YearWeekDayAtTime,
         mithfHelperId: MithfHelperId,
-        session: MithfSession
     ): Either<BookShiftError, BookShiftResponse> = either {
         val response = client.submitForm(
-            urls.shiftApi,
+            urls.shiftPlanApi,
             parameters {
                 append("a", "book")
                 append("eid", mithfShiftId.value)

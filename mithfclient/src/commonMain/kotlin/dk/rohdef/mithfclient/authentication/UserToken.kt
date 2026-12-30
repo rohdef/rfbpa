@@ -4,5 +4,5 @@ package dk.rohdef.mithfclient.authentication
 value class UserToken(
     val token: String,
 ) {
-    override fun toString() = "Btok(token=***)"
+    override fun toString() = "UserToken(token=***)"
 }

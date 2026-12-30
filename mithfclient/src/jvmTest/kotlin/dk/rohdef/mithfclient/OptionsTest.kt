@@ -3,6 +3,8 @@ package dk.rohdef.mithfclient
 import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
+import dk.rohdef.mithfclient.dto.response.CustomerId
+import dk.rohdef.mithfclient.dto.response.GrantId
 import dk.rohdef.mithfclient.dto.response.OptionsResponse
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
@@ -37,12 +39,12 @@ class OptionsTest : FunSpec({
 
         result shouldBeRight OptionsResponse(
             OptionsResponse.Options(
-                listOf(OptionsResponse.Customer("CUSTOMER-1", "Customer")),
-                "CUSTOMER-1",
-                "",
+                listOf(OptionsResponse.Customer(CustomerId("CUSTOMER-1"), "Customer")),
+                CustomerId("CUSTOMER-1"),
+                GrantId(""),
                 listOf(
-                    OptionsResponse.Grant("GRANT-1", "First"),
-                    OptionsResponse.Grant("GRANT-2", "Second"),
+                    OptionsResponse.Grant(GrantId("GRANT-1"), "First"),
+                    OptionsResponse.Grant(GrantId("GRANT-2"), "Second"),
                 ),
             ),
         )

@@ -13,23 +13,23 @@ data class OptionsResponse(
         @SerialName("kunder")
         val customers: List<Customer>,
         @SerialName("valgtKunde")
-        val selectedCustomer: String,
+        val selectedCustomer: CustomerId,
         @SerialName("valgtBevilling")
-        val selectedGrant: String,
+        val selectedGrant: GrantId,
         @SerialName("bevillinger")
         val grants: List<Grant>,
     )
 
     @Serializable
     data class Customer(
-        val id: String,
+        val id: CustomerId,
         @SerialName("navn")
         val name: String,
     )
 
     @Serializable
     data class Grant(
-        val id: String,
+        val id: GrantId,
         @SerialName("navn")
         val name: String,
     )

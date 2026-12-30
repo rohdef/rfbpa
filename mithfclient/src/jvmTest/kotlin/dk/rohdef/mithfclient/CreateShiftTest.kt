@@ -4,6 +4,8 @@ import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
 import dk.rohdef.mithfclient.dto.response.CreateShiftResponse
+import dk.rohdef.mithfclient.dto.response.CustomerId
+import dk.rohdef.mithfclient.dto.response.GrantId
 import dk.rohdef.mithfclient.shift.MithfShiftId
 import dk.rohdef.rfweeks.YearWeekDay
 import dk.rohdef.rfweeks.YearWeekDayAtTime
@@ -27,10 +29,12 @@ class CreateShiftTest : FunSpec({
             val day = YearWeekDay.parseUnsafe("2026-W50-5")
             MithfClient(http, MithfConfiguration("http://127.0.0.1:${server.address.port}"))
                 .createShift(
+                    MithfSession("session"),
                     ShiftPlanToken("token"),
                     YearWeekDayAtTime(day, LocalTime(11, 0)),
                     YearWeekDayAtTime(day, LocalTime(15, 0)),
-                    MithfSession("session"),
+                    CustomerId("CUSTOMER-1"),
+                    GrantId("GRANT-1"),
                 )
         }
     }

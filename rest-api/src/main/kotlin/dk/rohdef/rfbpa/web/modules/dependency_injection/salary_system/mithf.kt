@@ -7,6 +7,8 @@ import io.ktor.client.*
 import io.ktor.client.engine.okhttp.*
 import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.logging.Logging
 import io.ktor.serialization.kotlinx.json.*
 import kotlinx.serialization.json.Json
 import org.koin.core.module.Module
@@ -18,7 +20,7 @@ fun Module.mithf() {
         HttpClient(OkHttp) {
             followRedirects = false
 //            install(Logging) {
-//                level = LogLevel.HEADERS
+//                level = LogLevel.ALL
 //            }
 //            install(KtorToCurl) {
 //                logger = CurlLogger.console()
