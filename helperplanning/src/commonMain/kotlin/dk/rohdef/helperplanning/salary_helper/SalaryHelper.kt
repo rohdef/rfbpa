@@ -10,5 +10,7 @@ data class SalaryHelper(
     val mithfId: String,
     val email: String,
 ) {
-    fun toHelper(): Helper = Helper(HelperId(helperId), name, name)
+    private val shortNameCheat = mapOf("foo" to "bar").withDefault { it }
+
+    fun toHelper(): Helper = Helper(helperId, name, shortNameCheat.getValue(helperNumber))
 }
