@@ -6,4 +6,8 @@ sealed interface ShiftsError {
     data class ShiftNotFound(
         val shiftId: ShiftId,
     ) : ShiftsError
+
+    data class Unknown(
+        val message: String,
+    ) : ShiftsError
 }

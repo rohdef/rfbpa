@@ -9,6 +9,7 @@ import dk.rohdef.helperplanning.helpers.Helper
 import dk.rohdef.helperplanning.helpers.HelpersRepository
 import dk.rohdef.helperplanning.shifts.HelperBooking
 import dk.rohdef.helperplanning.shifts.ShiftsService
+import dk.rohdef.helperplanning.shifts.WeekPlanServiceError
 import dk.rohdef.rfweeks.YearWeek
 import dk.rohdef.rfweeks.YearWeekDayAtTime
 import dk.rohdef.rfweeks.YearWeekInterval
@@ -57,10 +58,21 @@ class TemplateApplier(
             val weekIndex = (index + indexAdjustment) % template.weeks.size
             val weekTemplate = template.weeks[weekIndex]
             applyWeekTemplates(principal, allHelpers, yearWeek, weekTemplate)
+                .mapLeft {
+                    log.error { "Could not apply template for: $yearWeek" }
+                    it
+                }
+                .bind()
         }
     }
 
-    private suspend fun applyWeekTemplates(principal: RfbpaPrincipal, allHelpers: Map<String, Helper>, week: YearWeek, weekTemplate: WeekTemplate) {
+
+    private suspend fun applyWeekTemplates(
+        principal: RfbpaPrincipal,
+        allHelpers: Map<String, Helper>,
+        week: YearWeek,
+        weekTemplate: WeekTemplate
+    ) = either {
         log.info { "Creating shifts for week $week - using template ${weekTemplate.name}" }
 
         fun HelperReservation.toBooking(): HelperBooking {
@@ -83,9 +95,26 @@ class TemplateApplier(
                     end,
                     it.helper.toBooking(),
                 )
+                    .mapLeft {
+                        log.error { "Failed to create shift: ${it}" }
+                        it.toError()
+                    }
+                    .bind()
                 log.info { "\tcreated shift: ${start.week} ${start.dayOfWeek} ${start.time} -- ${end.time} with id ${shiftId}" }
             }
         }
+    }
+
+    private fun WeekPlanServiceError.toError() = when(this) {
+        WeekPlanServiceError.AccessDeniedToSalarySystem -> TODO()
+        WeekPlanServiceError.CannotCommunicateWithShiftsRepository -> TODO()
+        is WeekPlanServiceError.HelperNotFound -> TODO()
+        is WeekPlanServiceError.InconsistentIllness -> TODO()
+        is WeekPlanServiceError.InsufficientPermissions -> TODO()
+        is WeekPlanServiceError.ShiftMissingInSalarySystem -> TODO()
+        is WeekPlanServiceError.ShiftMissingInShiftSystem -> TODO()
+        is WeekPlanServiceError.ShiftMustBeBooked -> TODO()
+        is WeekPlanServiceError.Unknown -> Error.Unauthorized(this.message)
     }
 
     private fun YearWeekDayAtTime.untilTime(time: LocalTime): YearWeekDayAtTime {
@@ -102,6 +131,10 @@ class TemplateApplier(
         data class InsufficientPermissions(
             val expectedRole: RfbpaPrincipal.RfbpaRoles,
             val actualRoles: Set<RfbpaPrincipal.RfbpaRoles>,
+        ) : Error
+
+        data class Unauthorized(
+            val message: String
         ) : Error
     }
 }

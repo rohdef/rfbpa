@@ -3,7 +3,6 @@ package dk.rohdef.mithfclient
 import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
 import dk.rohdef.mithfclient.configuration.MithfConfiguration
-import dk.rohdef.mithfclient.dto.response.ErrorResponse
 import dk.rohdef.mithfclient.dto.response.PlanResponse
 import io.kotest.assertions.arrow.core.shouldBeLeft
 import io.kotest.assertions.arrow.core.shouldBeRight
@@ -29,21 +28,27 @@ class PlanTest : FunSpec({
     }
 
     test("plan decodes a successful response") {
-        val result = planFor("""{"ok":true,"hjlist":{"grupper":[]}}""")
+        val result = planFor("""{"ok":true,"ret":true}""")
 
-        result shouldBeRight PlanResponse(PlanResponse.HelperDetailResponse(emptyList()))
+        result shouldBeRight PlanResponse(true)
     }
 
     test("plan returns an error response even when HTTP status is successful") {
         val result = planFor("""{"ok":false,"fejl":"Invalid token"}""")
 
-        result shouldBeLeft ErrorResponse("Invalid token")
+        result shouldBeLeft PlanError.Unknown("Invalid token")
+    }
+
+    test("plan reports when authentication is required") {
+        val result = planFor("""{"ok":false,"fejl":"log ind"}""")
+
+        result shouldBeLeft PlanError.NotAuthenticated
     }
 
     test("plan accepts a string false ok field") {
         val result = planFor("""{"ok":"false","fejl":"Invalid token"}""")
 
-        result shouldBeLeft ErrorResponse("Invalid token")
+        result shouldBeLeft PlanError.Unknown("Invalid token")
     }
 
     test("plan response rejects a missing ok field") {

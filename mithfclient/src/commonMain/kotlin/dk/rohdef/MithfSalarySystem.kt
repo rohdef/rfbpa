@@ -5,6 +5,7 @@ import arrow.core.flatMap
 import arrow.core.getOrElse
 import arrow.core.handleErrorWith
 import arrow.core.raise.either
+import arrow.core.raise.ensure
 import dk.rohdef.helperplanning.RfbpaPrincipal
 import dk.rohdef.helperplanning.SalarySystemRepository
 import dk.rohdef.helperplanning.helpers.HelperId
@@ -20,7 +21,7 @@ import dk.rohdef.mithfclient.authentication.AuthenticationRepository
 import dk.rohdef.mithfclient.authentication.Credentials
 import dk.rohdef.mithfclient.authentication.MithfSession
 import dk.rohdef.mithfclient.authentication.ShiftPlanToken
-import dk.rohdef.mithfclient.dto.response.PlanResponse
+import dk.rohdef.mithfclient.dto.response.HelpersResponse
 import dk.rohdef.mithfclient.helper.HelperIdMapping
 import dk.rohdef.mithfclient.helper.HelperReferences
 import dk.rohdef.mithfclient.shift.MithfShiftId
@@ -46,6 +47,7 @@ class MithfSalarySystem(
     private suspend fun ensureLoggedIn(
         subject: RfbpaPrincipal.Subject,
     ): Either<Unit, Pair<MithfSession, ShiftPlanToken>> = either {
+        log.info { "Ensuring logged in for $subject" }
         val userToken = authenticationRepository.getUserToken(subject)
             .handleErrorWith {
                 val credentials = authenticationRepository.getCredentials(subject).bind()
@@ -61,10 +63,12 @@ class MithfSalarySystem(
 
         val shiftPlanToken = authenticationRepository.getShiftPlanToken(subject)
             .handleErrorWith {
+                log.info { "Shift plan token not found for $subject, fetching new one" }
                 mithfClient.shiftPlanToken(session)
             }
             .bind()
 
+        authenticationRepository.setSession(subject, session)
         authenticationRepository.setUserToken(subject, userToken)
         authenticationRepository.setShiftPlanToken(subject, shiftPlanToken)
 
@@ -73,21 +77,23 @@ class MithfSalarySystem(
 
     override suspend fun helpers(subject: RfbpaPrincipal.Subject): Either<Unit, List<SalaryHelper>> = either {
         log.info { "Fetching salary helpers" }
-        val (session, shiftPlanToken) = ensureLoggedIn(subject).bind()
+        val [session, shiftPlanToken] = ensureLoggedIn(subject).bind()
 
-        val plan = mithfClient.plan(shiftPlanToken, session)
-            .mapLeft { }
+        val helpers = mithfClient.helpers(
+            session,
+            shiftPlanToken,
+        )
+            .mapLeft { log.error { "$it" } }
             .bind()
 
-        plan.helpers
-            .groups
+        helpers.groups
             .flatMap { it.helpers }
             .map { it.toSalaryHelper().bind() }
     }
 
 
 
-    internal suspend fun PlanResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
+    internal suspend fun HelpersResponse.HelperResponse.toSalaryHelper(): Either<Unit, SalaryHelper> = either {
         val helperId = helperReferences.helperByMithfHelperId(mithfHelperId)
             .map { it.helperId }
             .getOrElse {
@@ -102,7 +108,7 @@ class MithfSalarySystem(
         shift: Shift,
         helperId: HelperId,
     ): Either<SalarySystemRepository.BookingError, Unit> = either {
-        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+        val [session, shiftPlanToken] = ensureLoggedIn(subject)
             .mapLeft { TODO("Represent missing credentials as a booking error") }
             .bind()
 
@@ -115,15 +121,16 @@ class MithfSalarySystem(
             .mapLeft { SalarySystemRepository.BookingError.HelperNotFound(helperId) }
             .bind()
 
-        mithfClient.bookShift(
+        val shiftIdBooked = mithfClient.bookShift(
+            session,
             shiftPlanToken,
             shiftReference,
             shift.start,
             helperReference.mithfHelperId,
-            session,
         )
             .mapLeft { TODO("$it") }
             .bind()
+        log.info { "Mithf confirmed booking for shift $shiftIdBooked" }
     }
 
     override suspend fun reportIllness(
@@ -156,17 +163,34 @@ class MithfSalarySystem(
         start: YearWeekDayAtTime,
         end: YearWeekDayAtTime
     ): Either<ShiftsError, Shift> = either {
-        val (session, shiftPlanToken) = ensureLoggedIn(subject)
+        val [session, shiftPlanToken] = ensureLoggedIn(subject)
             .mapLeft { ShiftsError.NotAuthorized }
             .bind()
 
+        val options = mithfClient.options(session, shiftPlanToken)
+            .mapLeft { ShiftsError.Unknown("Could not retrieve shift options") }
+            .bind()
+            .options
+
+        ensure(options.customers.size == 1) {
+            ShiftsError.Unknown("Multiple customers found, only one expected")
+        }
+        if (options.grants.isEmpty()) {
+            TODO("Expected at least one grant")
+        }
+
         log.info { "Creating shift $start to $end" }
-        mithfClient.createShift(shiftPlanToken, start, end, session)
+        mithfClient.createShift(
+            session,
+            shiftPlanToken,
+            start,
+            end,
+            options.customers.single().id,
+            options.grants.last().id,
+        )
             .mapLeft {
-                when (it) {
-                    is CreateShiftError.InvalidToken -> ShiftsError.NotAuthorized
-                    is CreateShiftError.Unknown -> TODO()
-                }
+                log.error { "Could not create shift $start to $end. $it" }
+                it.toShiftsError()
             }
             .flatMap { response ->
                 Shift.create(
@@ -177,16 +201,23 @@ class MithfSalarySystem(
                     listOf(),
                     listOf(),
                 )
-            }
-            .mapLeft {
-                when (it) {
-                    Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
-                    Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
-                    is Shift.ShiftError.StartAfterEnd -> TODO()
-                    else -> TODO()
+                .mapLeft {
+                    log.error { "Could not create shift $start to $end. $it" }
+                    it.toShiftsError()
                 }
             }
             .bind()
+    }
+
+    private fun Shift.ShiftError.toShiftsError() = when (this) {
+        Shift.ShiftError.IllnessReferenceWithoutIllnessRegistration -> TODO()
+        Shift.ShiftError.IllnessRegistrationWithoutBooking -> TODO()
+        is Shift.ShiftError.StartAfterEnd -> ShiftsError.Unknown("Shift start after end - $this")
+    }
+
+    private fun CreateShiftError.toShiftsError() = when (this) {
+        is CreateShiftError.InvalidToken -> ShiftsError.NotAuthorized
+        is CreateShiftError.Unknown -> ShiftsError.Unknown(message)
     }
 
     internal suspend fun shiftIdFor(mithfShiftId: MithfShiftId): Either<Unit, ShiftId> = either {

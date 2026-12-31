@@ -39,7 +39,9 @@ dependencies {
     implementation(project(":mithfclient"))
     implementation(project(":helperplanning"))
     implementation(project(":rfweeks"))
+
     implementation("io.ktor:ktor-client-okhttp-jvm:3.5.0")
+    implementation("io.github.kabirnayeem99:ktor2curl:3.0.1")
 
     // Base functionality
     implementation(libs.kotlinxCoroutines)

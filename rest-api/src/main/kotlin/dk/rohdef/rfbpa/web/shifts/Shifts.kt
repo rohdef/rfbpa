@@ -212,5 +212,23 @@ fun WeekPlanServiceError.toApiError(): ApiError {
             )
 
         is WeekPlanServiceError.InconsistentIllness -> TODO()
+
+        is WeekPlanServiceError.HelperNotFound ->
+            ApiError.notFound(
+                ErrorDto(
+                    UnknownError,
+                    ErrorData.NoData,
+                    "Helper with ID: ${this.helperId} could not be found.",
+                )
+            )
+
+        is WeekPlanServiceError.Unknown ->
+            ApiError.internalServerError(
+                ErrorDto(
+                    UnknownError,
+                    ErrorData.NoData,
+                    "Unknown internal error occurred.",
+                )
+            )
     }
 }

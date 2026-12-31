@@ -1,6 +1,7 @@
 package dk.rohdef.helperplanning.shifts
 
 import dk.rohdef.helperplanning.RfbpaPrincipal
+import dk.rohdef.helperplanning.helpers.HelperId
 
 sealed interface WeekPlanServiceError {
     object AccessDeniedToSalarySystem : WeekPlanServiceError
@@ -9,6 +10,10 @@ sealed interface WeekPlanServiceError {
     data class InsufficientPermissions(
         val principal: RfbpaPrincipal,
         val expectedRole: RfbpaPrincipal.RfbpaRoles,
+    ) : WeekPlanServiceError
+
+    data class HelperNotFound(
+        val helperId: HelperId,
     ) : WeekPlanServiceError
 
     data class ShiftMissingInSalarySystem(
@@ -29,5 +34,9 @@ sealed interface WeekPlanServiceError {
     // but that should be explicit
     data class InconsistentIllness(
         val shiftId: ShiftId
+    ) : WeekPlanServiceError
+
+    data class Unknown(
+        val message: String
     ) : WeekPlanServiceError
 }
