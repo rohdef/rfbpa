@@ -73,7 +73,7 @@ dependencies {
     implementation("io.ktor:ktor-server-content-negotiation")
     implementation("io.ktor:ktor-serialization-kotlinx-json")
 
-    implementation("org.mnode.ical4j:ical4j:4.5.1")
+    implementation("org.mnode.ical4j:ical4j:4.5.2")
 
     implementation(libs.bundles.persistence)
 
